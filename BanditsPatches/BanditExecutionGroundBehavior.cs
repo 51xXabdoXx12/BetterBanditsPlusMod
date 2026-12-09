@@ -58,7 +58,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
         starter.AddGameMenuOption(
             "town",
             "bb_execution_ground",
-            "Public execution ground",
+            "{=bb_exec_ground}Public execution ground",
             args =>
             {
                 if (FindCandidates().Count == 0)
@@ -219,19 +219,24 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                 name,
                 null,
                 true,
-                "Execute " + name + " before the townsfolk.");
+                BBText.S(
+                "bb_exec_picker_hint",
+                "Execute {HERO} before the townsfolk.",
+                ("HERO", name)));
         }).ToList();
 
         MBInformationManager.ShowMultiSelectionInquiry(
             new MultiSelectionInquiryData(
-                "Public Execution",
-                "Choose the bandit leader to execute before the townsfolk.",
+                BBText.S("bb_exec_title", "Public Execution"),
+                BBText.S(
+                    "bb_exec_picker_description",
+                    "Choose the bandit leader to execute before the townsfolk."),
                 elements,
                 true,
                 1,
                 1,
-                "Execute",
-                "Cancel",
+                BBText.S("bb_exec_execute", "Execute"),
+                BBText.S("bb_exec_cancel", "Cancel"),
                 selected =>
                 {
                     Hero hero = selected != null
@@ -264,7 +269,9 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             BanditLog.Log("[Execution] scene failed: " + e);
 
             InformationManager.DisplayMessage(new InformationMessage(
-                "The execution scene could not be opened.",
+                BBText.S(
+                "bb_exec_scene_failed",
+                "The execution scene could not be opened."),
                 Color.FromUint(0xFFFF0000)));
         }
     }
@@ -294,7 +301,10 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                 .Replace("\n", " ");
 
             BanditNotifier.Message(
-                "Public Execution: " + oneLine,
+                BBText.S(
+                "bb_exec_notification",
+                "Public Execution: {REPORT}",
+                ("REPORT", oneLine)),
                 BanditNotifier.ExecutionColor);
 
             _executionReports.RemoveAt(0);
@@ -310,11 +320,11 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
         try
         {
             InformationManager.ShowInquiry(new InquiryData(
-                "Public Execution",
+                BBText.S("bb_exec_title", "Public Execution"),
                 report,
                 true,
                 false,
-                "Continue",
+                BBText.S("bb_exec_continue", "Continue"),
                 "",
                 () =>
                 {
@@ -368,14 +378,24 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             _leaderPartyStrength.Remove(hero.StringId);
 
             string influenceText = Clan.PlayerClan != null
-                ? "+" + influence + " Influence"
-                : "Influence was not awarded because you have no clan.";
+                ? BBText.S(
+                    "bb_exec_influence_reward",
+                    "+{INFLUENCE} Influence",
+                    ("INFLUENCE", influence.ToString()))
+                : BBText.S(
+                    "bb_exec_no_clan",
+                    "Influence was not awarded because you have no clan.");
 
             _executionReports.Add(
-                name + " was executed before the townsfolk.\n\n" +
-                "Rewards:\n" +
-                "+" + renown + " Renown\n" +
-                influenceText);
+                BBText.S(
+                    "bb_exec_report",
+                    "{HERO} was executed before the townsfolk.\n\n" +
+                    "Rewards:\n" +
+                    "+{RENOWN} Renown\n" +
+                    "{INFLUENCE}",
+                    ("HERO", name),
+                    ("RENOWN", renown.ToString()),
+                    ("INFLUENCE", influenceText)));
 
             BanditLog.Log(
                 "[Execution] " + name +

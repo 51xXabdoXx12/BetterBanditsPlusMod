@@ -217,19 +217,42 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         switch (reason)
         {
             case BountyEnd.Escaped:
-                msg = (leaderName ?? "The wanted bandit leader") + " got away. The bounty is cancelled.";
+                msg = leaderName != null
+                    ? BBText.S(
+                        "bb_bounty_escaped_named",
+                        "{LEADER} got away. The bounty is cancelled.",
+                        ("LEADER", leaderName))
+                    : BBText.S(
+                        "bb_bounty_escaped",
+                        "The wanted bandit leader got away. The bounty is cancelled.");
                 break;
+
             case BountyEnd.Defeated:
-                msg = (leaderName != null ? leaderName + "'s band" : "The wanted bandits")
-                    + " defeated you. The bounty is cancelled.";
+                msg = leaderName != null
+                    ? BBText.S(
+                        "bb_bounty_defeated_named",
+                        "{LEADER}'s band defeated you. The bounty is cancelled.",
+                        ("LEADER", leaderName))
+                    : BBText.S(
+                        "bb_bounty_defeated",
+                        "The wanted bandits defeated you. The bounty is cancelled.");
                 break;
+
             case BountyEnd.Unresolved:
-                msg = "The bounty could not be resolved because its leader or delivery town was unavailable.";
+                msg = BBText.S(
+                    "bb_bounty_unresolved",
+                    "The bounty could not be resolved because its leader or delivery town was unavailable.");
                 break;
+
             default:
                 msg = leaderName != null
-                    ? "The wanted party of " + leaderName + " has been destroyed. The bounty is cancelled."
-                    : "A wanted bandit party has been destroyed. The bounty is cancelled.";
+                    ? BBText.S(
+                        "bb_bounty_destroyed_named",
+                        "The wanted party of {LEADER} has been destroyed. The bounty is cancelled.",
+                        ("LEADER", leaderName))
+                    : BBText.S(
+                        "bb_bounty_destroyed",
+                        "A wanted bandit party has been destroyed. The bounty is cancelled.");
                 break;
         }
 
@@ -482,7 +505,9 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                 BanditLog.Log("[Bounty] prisoner died; claim kept for delivery: " + hid);
 
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "The wanted bandit leader has died. You can still claim the bounty in the assigned town.",
+                    BBText.S(
+                    "bb_bounty_prisoner_died",
+                    "The wanted bandit leader has died. You can still claim the bounty in the assigned town."),
                     Color.FromUint(0xFFD700FF)));
 
                 continue;
@@ -897,13 +922,15 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                 capturedNames.Add(
                     leader.Name != null
                         ? leader.Name.ToString()
-                        : "The bandit leader");
+                        : BBText.S("bb_bounty_leader_fallback", "The bandit leader"));
             }
             else
             {
                 InformationManager.DisplayMessage(new InformationMessage(
-                    "The wanted bandit leader is dead. Claim the bounty in " +
-                    town.Name + ".",
+                    BBText.S(
+                        "bb_bounty_dead_claim_town",
+                        "The wanted bandit leader is dead. Claim the bounty in {TOWN}.",
+                        ("TOWN", town.Name.ToString())),
                     Color.FromUint(0xFFD700FF)));
             }
         }
@@ -1096,7 +1123,7 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                 false, 3);
 
             starter.AddGameMenuOption(id, "bb_claim_dead",
-                "Claim the bounty for the slain bandit leader ({BB_GOLD}{GOLD_ICON})",
+                "{=bb_claim_dead_text}Claim the bounty for the slain bandit leader ({BB_GOLD}{GOLD_ICON})",
                 args =>
                 {
                     if (!(BetterBanditsSettings.Instance?.EnableBountySystem ?? false)) return false;
