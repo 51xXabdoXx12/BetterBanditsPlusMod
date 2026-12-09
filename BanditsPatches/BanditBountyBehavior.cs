@@ -1,4 +1,5 @@
 ﻿using BetterBandits;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1296,6 +1297,71 @@ public class BanditBountyBehavior : CampaignBehaviorBase
             case BanditDifficulty.Medium: return 0.80f;
             case BanditDifficulty.Hard: return 1.00f;
             default: return 0.50f;
+        }
+    }
+}
+[HarmonyPatch(
+    typeof(TakePrisonerAction),
+    nameof(TakePrisonerAction.Apply),
+    new Type[] { typeof(PartyBase), typeof(Hero) })]
+public static class NonPlayerBanditCapturePatch
+{
+    public static bool Prefix(PartyBase __0, Hero __1)
+    {
+        PartyBase captor = __0;
+        Hero leader = __1;
+
+        try
+        {
+            // Do not change player captures or invalid calls.
+            if (captor == null ||
+                captor == PartyBase.MainParty ||
+                leader == null ||
+                leader == Hero.MainHero ||
+                !leader.IsAlive ||
+                leader.IsPrisoner)
+            {
+                return true;
+            }
+
+            var behavior = BanditLeaderBehavior.Current;
+
+            // Only affect leaders tracked by this mod.
+            if (behavior == null ||
+                !behavior.IsTrackedLeader(leader))
+            {
+                return true;
+            }
+
+            // Remove without requesting a death notification.
+            KillCharacterAction.ApplyByRemove(leader, false);
+
+            if (leader.IsDead)
+            {
+                behavior._banditLeaders.Remove(leader);
+
+                BanditLog.Log(
+                    "[NonPlayerCapture] leader removed before capture: " +
+                    leader.StringId);
+
+                // Do not run the original capture action.
+                return false;
+            }
+
+            // If removal was deferred or failed, let the game continue
+            // rather than pretending the hero was removed.
+            BanditLog.Log(
+                "[NonPlayerCapture] removal not confirmed; " +
+                "allowing original capture: " + leader.StringId);
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log("[NonPlayerCapture] patch failed: " + e);
+
+            // If removal succeeded before the exception, do not capture.
+            return leader == null || !leader.IsDead;
         }
     }
 }

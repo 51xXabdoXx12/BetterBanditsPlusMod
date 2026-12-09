@@ -1703,6 +1703,7 @@ namespace BetterBandits
         private static FieldInfo _stateMapField;
         private static bool _loggedBlock;
 
+        private static string _lastDialogueDiag;
         public static void Apply(Harmony harmony)
         {
             try
@@ -1762,12 +1763,14 @@ namespace BetterBandits
         {
             try
             {
+
                 if (Campaign.Current == null ||
                     Campaign.Current.CurrentConversationContext !=
                         ConversationContext.PartyEncounter)
                 {
                     return true;
                 }
+
 
                 MobileParty party = MobileParty.ConversationParty;
                 Hero hero = Hero.OneToOneConversationHero;
