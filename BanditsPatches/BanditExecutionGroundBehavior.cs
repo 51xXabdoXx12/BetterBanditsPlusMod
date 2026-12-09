@@ -26,7 +26,9 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
     // Runtime UI state; the report stays in the list until acknowledged.
     private bool _executionReportShowing;
-
+    private bool _executionMenuRefreshPending;
+    private string _lastExecutionReportState;
+    private string _lastExecutionUiState;
     public override void RegisterEvents()
     {
         CampaignEvents.OnSessionLaunchedEvent
@@ -277,67 +279,100 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
     }
     public void TickExecutionReports()
     {
-        if (_executionReports == null ||
-            _executionReports.Count == 0 ||
-            _executionReportShowing)
-        {
-            return;
-        }
+        bool hasReports =
+            _executionReports != null &&
+            _executionReports.Count > 0;
 
-        // Wait until the execution scene has closed.
+        if (!hasReports && !_executionMenuRefreshPending)
+            return;
+
         bool? sceneActive =
             MBInformationManager.GetIsAnySceneNotificationActive();
 
+        bool inquiryActive =
+            InformationManager.IsAnyInquiryActive();
+
+        string uiState =
+            "scene=" + (sceneActive.HasValue
+                ? sceneActive.Value.ToString()
+                : "null") +
+            ", inquiry=" + inquiryActive +
+            ", reports=" + (hasReports ? _executionReports.Count : 0) +
+            ", refreshPending=" + _executionMenuRefreshPending;
+
+        if (_lastExecutionUiState != uiState)
+        {
+            _lastExecutionUiState = uiState;
+            BanditLog.Log("[ExecutionDiag] " + uiState);
+        }
+
+        // Wait until the game confirms that the scene is closed.
         if (sceneActive != false)
+            return;
+
+        // Refresh the town menu independently of the report.
+        if (_executionMenuRefreshPending && !inquiryActive)
+        {
+            try
+            {
+                var campaign = Campaign.Current;
+                var context = campaign != null
+                    ? campaign.CurrentMenuContext
+                    : null;
+
+                if (context != null &&
+                    context.GameMenu != null &&
+                    context.GameMenu.StringId == "town")
+                {
+                    var handlerProperty = context.GetType().GetProperty(
+                        "Handler",
+                        System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.NonPublic);
+
+                    object handler = handlerProperty != null
+                        ? handlerProperty.GetValue(context, null)
+                        : null;
+
+                    if (handler != null)
+                    {
+                        campaign.GameMenuManager.RefreshMenuOptions(context);
+                        _executionMenuRefreshPending = false;
+
+                        BanditLog.Log(
+                            "[ExecutionDiag] town menu refreshed; candidates=" +
+                            FindCandidates().Count);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[ExecutionDiag] menu refresh failed: " + e);
+
+                // Avoid logging the same failure every frame.
+                _executionMenuRefreshPending = false;
+            }
+        }
+
+        if (!hasReports)
             return;
 
         string report = _executionReports[0];
 
-        // When popups are disabled, show a colored one-line message instead.
-        if (!BanditNotifier.PopupsEnabled)
-        {
-            string oneLine = report
-                .Replace("\r", "")
-                .Replace("\n", " ");
+        string oneLine = report
+            .Replace("\r", "")
+            .Replace("\n", " ");
 
-            BanditNotifier.Message(
-                BBText.S(
-                "bb_exec_notification",
-                "Public Execution: {REPORT}",
-                ("REPORT", oneLine)),
-                BanditNotifier.ExecutionColor);
+        InformationManager.DisplayMessage(
+            new InformationMessage(
+                BBText.S("bb_exec_title", "Public Execution") +
+                ": " + oneLine,
+                Color.FromUint(BanditNotifier.ExecutionColor)));
 
-            _executionReports.RemoveAt(0);
-            return;
-        }
+        _executionReports.RemoveAt(0);
 
-        // Do not overlap another inquiry.
-        if (InformationManager.IsAnyInquiryActive())
-            return;
-
-        _executionReportShowing = true;
-
-        try
-        {
-            InformationManager.ShowInquiry(new InquiryData(
-                BBText.S("bb_exec_title", "Public Execution"),
-                report,
-                true,
-                false,
-                BBText.S("bb_exec_continue", "Continue"),
-                "",
-                () =>
-                {
-                    _executionReports.Remove(report);
-                    _executionReportShowing = false;
-                },
-                null));
-        }
-        catch (Exception e)
-        {
-            _executionReportShowing = false;
-            BanditLog.Log("[Execution] report popup failed: " + e);
-        }
+        BanditLog.Log("[ExecutionDiag] report shown as message.");
     }
     private void ExecuteAfterConfirmation(Hero hero)
     {
@@ -367,7 +402,8 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                     hero.StringId);
                 return;
             }
-
+            _executionMenuRefreshPending = true;
+            BanditLog.Log("[Execution] confirmed dead: " + hero.StringId);
             int renown = RollRenownReward(hero);
 
             GainRenownAction.Apply(Hero.MainHero, renown, false);

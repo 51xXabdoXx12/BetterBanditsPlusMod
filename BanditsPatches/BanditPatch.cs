@@ -96,6 +96,8 @@ namespace BetterBandits
 public class BanditLeaderBehavior : CampaignBehaviorBase
 {
     public HashSet<Hero> _banditLeaders = new HashSet<Hero>();
+    private List<Hero> _pendingDefeatedLeaders = new List<Hero>();
+
     private HashSet<string> _wandererNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public static BanditLeaderBehavior Current;
@@ -108,9 +110,114 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         CampaignEvents.OnGameLoadedEvent.AddNonSerializedListener(this, OnGameLoaded);
         CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, OnHourlyTick);
         CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunchedMenus);
+        CampaignEvents.HeroPrisonerTaken
+    .AddNonSerializedListener(this, OnDefeatedLeaderTakenPrisoner);
     }
+    private void ProcessPendingDefeatedLeaders()
+    {
+        if (_pendingDefeatedLeaders == null ||
+            _pendingDefeatedLeaders.Count == 0)
+        {
+            return;
+        }
 
+        // Do not convert while the player encounter or battle is active.
+        if (PlayerEncounter.Current != null)
+            return;
 
+        if (MobileParty.MainParty != null &&
+            MobileParty.MainParty.MapEvent != null)
+        {
+            return;
+        }
+
+        var settings = BetterBanditsSettings.Instance;
+
+        if (settings == null || !settings.ModEnabled)
+            return;
+
+        float chance = GetWandererChance(settings.GetDifficulty());
+
+        foreach (Hero leader in _pendingDefeatedLeaders.ToList())
+        {
+            if (leader == null || !leader.IsAlive)
+            {
+                _pendingDefeatedLeaders.Remove(leader);
+                continue;
+            }
+
+            // If the hero is still participating in a battle, wait.
+            if (leader.PartyBelongedTo != null &&
+                leader.PartyBelongedTo.MapEvent != null)
+            {
+                continue;
+            }
+
+            // Remove before rolling so this candidate is processed once.
+            _pendingDefeatedLeaders.Remove(leader);
+
+            if (!_banditLeaders.Contains(leader))
+                continue;
+
+            if (leader.IsPrisoner ||
+                leader.PartyBelongedToAsPrisoner != null)
+            {
+                BanditLog.Log(
+                    "[Wanderer] conversion skipped: prisoner " +
+                    leader.StringId);
+                continue;
+            }
+
+            if (BanditBountyBehavior.IsWantedLeader(leader))
+                continue;
+            if (leader.PartyBelongedTo != null &&
+                leader.PartyBelongedTo.IsActive)
+            {
+                BanditLog.Log(
+                    "[Wanderer] conversion skipped: leader belongs to an active party.");
+
+                continue;
+            }
+            float roll = MBRandom.RandomFloat;
+
+            if (roll >= chance)
+            {
+                BanditLog.Log(
+                    "[Wanderer] " + leader.Name +
+                    " not converted (roll " +
+                    roll.ToString("0.000") + " >= " +
+                    chance.ToString("0.000") + ")");
+                continue;
+            }
+
+            BanditLog.Log(
+                "[Wanderer] conversion selected for " +
+                leader.Name + " (roll " +
+                roll.ToString("0.000") + ")");
+
+            DetachFromOwnParty(leader);
+            ConvertDefeatedLeader(leader, false);
+        }
+
+        // Create queued wanderers immediately after processing.
+        ProcessPendingWanderers();
+    }
+    private void OnDefeatedLeaderTakenPrisoner(
+    PartyBase captor,
+    Hero prisoner)
+    {
+        if (prisoner == null || _pendingDefeatedLeaders == null)
+            return;
+
+        if (_pendingDefeatedLeaders.Remove(prisoner))
+        {
+            BanditLog.Log(
+                "[Wanderer] pending conversion cancelled: " +
+                prisoner.StringId +
+                " was captured by " +
+                (captor != null ? captor.Name.ToString() : "unknown"));
+        }
+    }
     private List<Hero> GetWantedPrisoners()
     {
         var res = new List<Hero>();
@@ -228,7 +335,8 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     private void OnHourlyTick()
     {
         ProcessPendingWanderers();
-        BackfillLeaders(3);   // الـ party بلا قائد لا تنتظر يوماً كاملاً
+        ProcessPendingDefeatedLeaders();
+        BackfillLeaders(3);
     }
 
 
@@ -303,45 +411,85 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 
     private void TryWanderersFromDefeatedLeaders(MapEvent mapEvent)
     {
-        var s = BetterBanditsSettings.Instance;
-        if (s == null || !s.ModEnabled) return;
+        var settings = BetterBanditsSettings.Instance;
 
-        BattleSideEnum winner = mapEvent.WinningSide;
-        if (winner == BattleSideEnum.None) return;
-
-        if (PlayerInvolvedOnly)
+        if (mapEvent == null ||
+            settings == null ||
+            !settings.ModEnabled)
         {
-            if (!mapEvent.IsPlayerMapEvent) return;
-            if (mapEvent.PlayerSide != winner) return;
+            return;
         }
 
-        float chance = GetWandererChance(s.GetDifficulty());
+        BattleSideEnum winner = mapEvent.WinningSide;
 
-        BattleSideEnum loserSide = winner == BattleSideEnum.Attacker ? BattleSideEnum.Defender : BattleSideEnum.Attacker;
+        // The player must have participated and won.
+        if (winner == BattleSideEnum.None ||
+            !mapEvent.IsPlayerMapEvent ||
+            mapEvent.PlayerSide != winner)
+        {
+            return;
+        }
+
+        BattleSideEnum loserSide =
+            winner == BattleSideEnum.Attacker
+                ? BattleSideEnum.Defender
+                : BattleSideEnum.Attacker;
+
         MapEventSide losing = mapEvent.GetMapEventSide(loserSide);
-        if (losing == null) return;
+
+        if (losing == null)
+            return;
+
+        if (_pendingDefeatedLeaders == null)
+            _pendingDefeatedLeaders = new List<Hero>();
 
         foreach (MapEventParty ep in losing.Parties.ToList())
         {
-            if (ep?.Party == null) continue;
+            if (ep?.Party == null)
+                continue;
+            MobileParty defeatedParty = ep.Party.MobileParty;
 
-            foreach (Hero leader in WoundedTrackedLeaders(ep))
+            // Do not queue a leader while the defeated party is still active.
+            // If the party cannot be checked, skip it for safety.
+            if (defeatedParty == null || defeatedParty.IsActive)
             {
-                if (!leader.IsAlive) continue;
+                BanditLog.Log(
+                    "[Wanderer] skipped: defeated party is still active or unavailable.");
+                continue;
+            }
 
-                // القائد المطلوب يديره نظام الباونتي (أسر + بيع)، لا نحوله هنا
-                if (BanditBountyBehavior.IsWantedLeader(leader)) continue;
+            var candidates = new HashSet<Hero>(WoundedTrackedLeaders(ep));
 
-                float roll = MBRandom.RandomFloat;
-                if (roll >= chance)
+            Hero partyLeader = ep.Party.MobileParty?.LeaderHero;
+
+            if (partyLeader != null && _banditLeaders.Contains(partyLeader))
+                candidates.Add(partyLeader);
+
+            foreach (Hero leader in candidates)
+            {
+                if (leader == null || !leader.IsAlive)
+                    continue;
+
+                if (BanditBountyBehavior.IsWantedLeader(leader))
+                    continue;
+
+                if (leader.IsPrisoner ||
+                    leader.PartyBelongedToAsPrisoner != null)
                 {
-                    BanditLog.Log("[Wanderer] " + leader.Name + " not converted (roll " + roll.ToString("0.000") + " >= " + chance + ")");
+                    BanditLog.Log(
+                        "[Wanderer] not queued: prisoner " +
+                        leader.StringId);
                     continue;
                 }
 
-                BanditLog.Log("[Wanderer] " + leader.Name + " converted (roll " + roll.ToString("0.000") + ")");
-                DetachFromOwnParty(leader);
-                ConvertDefeatedLeader(leader, false);
+                if (!_pendingDefeatedLeaders.Contains(leader))
+                {
+                    _pendingDefeatedLeaders.Add(leader);
+
+                    BanditLog.Log(
+                        "[Wanderer] pending outcome: " +
+                        leader.StringId);
+                }
             }
         }
     }
@@ -397,6 +545,14 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     }
     private void ConvertDefeatedLeader(Hero leader, bool wanted)
     {
+        if (leader == null ||
+        !leader.IsAlive ||
+        leader.IsPrisoner ||
+        leader.PartyBelongedToAsPrisoner != null)
+        {
+            BanditLog.Log("[Wanderer] conversion skipped: leader is not free.");
+            return;
+        }
         var snap = TakeSnapshot(leader);
         snap.Wanted = wanted;
         _pendingWanderers.Add(snap);
@@ -457,6 +613,10 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         {
             if (party == null || !party.IsBandit || !party.IsActive) continue;
             if (party.MapEvent != null) continue;          // لا تلمس حزب داخل معركة
+            if (party.LeaderHero != null &&
+    _pendingDefeatedLeaders != null &&
+    _pendingDefeatedLeaders.Contains(party.LeaderHero))
+                continue;
             ReleaseHeroPrisoners(party);
             int nonHeroCount = 0;
             foreach (var element in party.MemberRoster.GetTroopRoster())
@@ -539,6 +699,9 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         foreach (Hero leader in _banditLeaders.ToList())
         {
             if (leader == null || !leader.IsAlive) { toRemove.Add(leader); continue; }
+            if (_pendingDefeatedLeaders != null &&
+    _pendingDefeatedLeaders.Contains(leader))
+                continue;
             if (BanditBountyBehavior.IsWantedLeader(leader)) continue;
             bool shouldRemove = false;
 
@@ -568,16 +731,34 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     {
         foreach (Hero h in _banditLeaders.ToList())
         {
-            if (h == null || !h.IsAlive) { _banditLeaders.Remove(h); continue; }
-            if (h.PartyBelongedTo != null) continue;   // لسه يقود حزب، خلّه
-            if (h.IsPrisoner) continue;                // أسير حقيقي، خلّه
+            if (h == null || !h.IsAlive)
+            {
+                _banditLeaders.Remove(h);
+                continue;
+            }
+
+            // لا تحذف القائد المنتظر نتيجة فرصة التحول.
+            if (_pendingDefeatedLeaders != null &&
+                _pendingDefeatedLeaders.Contains(h))
+            {
+                continue;
+            }
+
+            if (h.PartyBelongedTo != null)
+                continue; // لا يزال في حزب.
+
+            if (h.IsPrisoner)
+                continue; // أسير؛ لا تحذفه.
 
             try
             {
                 _banditLeaders.Remove(h);
                 KillCharacterAction.ApplyByRemove(h, false);
             }
-            catch (System.Exception e) { BanditLog.Log("[Leader] stray remove failed: " + e.Message); }
+            catch (System.Exception e)
+            {
+                BanditLog.Log("[Leader] stray remove failed: " + e.Message);
+            }
         }
     }
 
@@ -598,6 +779,12 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             dataStore.SyncData("BetterBandits_WantedPrisoners", ref wantedIds);
             if (wantedIds != null)
                 _wantedPrisonerIds = new HashSet<string>(wantedIds);
+            dataStore.SyncData(
+    "BetterBandits_PendingDefeatedLeaders",
+    ref _pendingDefeatedLeaders);
+
+            if (_pendingDefeatedLeaders == null)
+                _pendingDefeatedLeaders = new List<Hero>();
         }
         catch { }
     }
@@ -699,9 +886,9 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     {
         switch (d)
         {
-            case BanditDifficulty.Hard: return 0.10f;
-            case BanditDifficulty.Medium: return 0.05f;
-            case BanditDifficulty.Easy: return 0.03f;
+            case BanditDifficulty.Hard: return 0.14f;
+            case BanditDifficulty.Medium: return 0.07f;
+            case BanditDifficulty.Easy: return 0.05f;
             default: return 0f;
         }
     }
@@ -1102,7 +1289,26 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             addedToRoster = true;
             _banditLeaders.Add(leader);
 
+            if (!BetterBandits.HeroBanditPartyInstaller.TryInstall(party))
+            {
+                BanditLog.Log(
+                    "[Leader] component installation failed: " + party.StringId);
+
+                DiscardLeader(leader, party, addedToRoster);
+                return;
+            }
+
             party.ChangePartyLeader(leader);
+
+            BanditLog.Log(
+                "[LeaderCheck] party=" + party.StringId +
+                ", expected=" + leader.StringId +
+                ", actual=" + (party.LeaderHero != null
+                    ? party.LeaderHero.StringId
+                    : "null") +
+                ", heroIsPartyLeader=" + leader.IsPartyLeader +
+                ", sameParty=" + (leader.PartyBelongedTo == party) +
+                ", isBandit=" + party.IsBandit);
             party.Ai.SetDoNotMakeNewDecisions(false);
             party.Aggressiveness = d == BanditDifficulty.Hard ? 0.7f :
                                    d == BanditDifficulty.Medium ? 0.5f : 0.3f;
@@ -1268,3 +1474,324 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 }
 
 
+namespace BetterBandits
+{
+    using System;
+    using System.Reflection;
+    using TaleWorlds.CampaignSystem;
+    using TaleWorlds.CampaignSystem.Party;
+    using TaleWorlds.CampaignSystem.Party.PartyComponents;
+    using TaleWorlds.CampaignSystem.Settlements;
+    using TaleWorlds.SaveSystem;
+
+    // A bandit component that stores a real party leader.
+    public class HeroBanditPartyComponent : BanditPartyComponent
+    {
+        // Must not collide with inherited saveable members.
+        [SaveableField(100)]
+        private Hero _leader;
+
+        public HeroBanditPartyComponent(
+            Hideout hideout,
+            bool isBossParty)
+            : base(hideout, isBossParty, null)
+        {
+        }
+
+        public HeroBanditPartyComponent(Settlement relatedSettlement)
+            : base(relatedSettlement, null)
+        {
+        }
+
+        public override Hero Leader
+        {
+            get { return _leader; }
+        }
+
+        protected override void OnChangePartyLeader(Hero newLeader)
+        {
+            _leader = newLeader;
+        }
+    }
+
+    // Registers the custom component with the game's save system.
+    public class BetterBanditsPartySaveDefiner : SaveableTypeDefiner
+    {
+        // Proposed ID. Check for conflicts with your other mods.
+        public BetterBanditsPartySaveDefiner() : base(812230000)
+        {
+        }
+
+        protected override void DefineClassTypes()
+        {
+            base.DefineClassTypes();
+            AddClassDefinition(typeof(HeroBanditPartyComponent), 1);
+        }
+    }
+
+    internal static class HeroBanditPartyInstaller
+    {
+        private const BindingFlags InstanceFlags =
+            BindingFlags.Instance |
+            BindingFlags.Public |
+            BindingFlags.NonPublic;
+
+        public static bool TryInstall(MobileParty party)
+        {
+            if (party == null || !party.IsActive || !party.IsBandit)
+                return false;
+
+            if (party.MapEvent != null || party.ActualClan == null)
+                return false;
+
+            // Already converted.
+            if (party.PartyComponent is HeroBanditPartyComponent)
+                return true;
+
+            var oldComponent = party.BanditPartyComponent;
+
+            // Do not replace a component supplied by another mod.
+            if (oldComponent == null ||
+                oldComponent.GetType() != typeof(BanditPartyComponent))
+            {
+                BanditLog.Log(
+                    "[LeaderComponent] unsupported component in " +
+                    party.StringId);
+                return false;
+            }
+
+            try
+            {
+                var banditType = typeof(BanditPartyComponent);
+
+                var initField = banditType.GetField(
+                    "_initializationArgs",
+                    InstanceFlags);
+
+                var relatedSettlementField = banditType.GetField(
+                    "_relatedSettlement",
+                    InstanceFlags);
+
+                var setComponent = typeof(MobileParty).GetMethod(
+                    "SetPartyComponent",
+                    InstanceFlags,
+                    null,
+                    new[] { typeof(PartyComponent), typeof(bool) },
+                    null);
+
+                if (initField == null ||
+                    relatedSettlementField == null ||
+                    setComponent == null)
+                {
+                    BanditLog.Log(
+                        "[LeaderComponent] required game members not found");
+                    return false;
+                }
+
+                // Do not replace a component while its creation is pending.
+                if (initField.GetValue(oldComponent) != null)
+                {
+                    BanditLog.Log(
+                        "[LeaderComponent] party is still initializing: " +
+                        party.StringId);
+                    return false;
+                }
+
+                var relatedSettlement =
+                    relatedSettlementField.GetValue(oldComponent) as Settlement;
+
+                HeroBanditPartyComponent newComponent;
+
+                if (oldComponent.Hideout != null || oldComponent.IsBossParty)
+                {
+                    newComponent = new HeroBanditPartyComponent(
+                        oldComponent.Hideout,
+                        oldComponent.IsBossParty);
+                }
+                else
+                {
+                    newComponent = new HeroBanditPartyComponent(
+                        relatedSettlement);
+                }
+
+                // The game's own conversion methods use true here.
+                setComponent.Invoke(
+                    party,
+                    new object[] { newComponent, true });
+
+                bool installed =
+                    ReferenceEquals(party.PartyComponent, newComponent) &&
+                    party.IsBandit;
+
+                BanditLog.Log(
+                    "[LeaderComponent] party=" + party.StringId +
+                    ", installed=" + installed +
+                    ", isBandit=" + party.IsBandit);
+
+                return installed;
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[LeaderComponent] install failed for " +
+                    party.StringId + ": " + e);
+
+                return false;
+            }
+        }
+    }
+}
+namespace BetterBandits
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Reflection;
+    using HarmonyLib;
+    using TaleWorlds.CampaignSystem;
+    using TaleWorlds.CampaignSystem.Conversation;
+    using TaleWorlds.CampaignSystem.Party;
+
+    internal static class BanditEncounterDialoguePatch
+    {
+        private static FieldInfo _sentencesField;
+        private static FieldInfo _stateMapField;
+        private static bool _loggedBlock;
+
+        public static void Apply(Harmony harmony)
+        {
+            try
+            {
+                Type managerType = typeof(ConversationManager);
+
+                MethodInfo target = managerType.GetMethod(
+                    "GetSentenceMatch",
+                    BindingFlags.Instance | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(int), typeof(bool) },
+                    null);
+
+                _sentencesField = managerType.GetField(
+                    "_sentences",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+
+                _stateMapField = managerType.GetField(
+                    "stateMap",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+
+                if (target == null ||
+                    target.ReturnType != typeof(bool) ||
+                    _sentencesField == null ||
+                    _sentencesField.FieldType != typeof(List<ConversationSentence>) ||
+                    _stateMapField == null ||
+                    _stateMapField.FieldType != typeof(Dictionary<string, int>))
+                {
+                    BanditLog.Log(
+                        "[BanditDialogue] Game API differs; patch skipped.");
+                    return;
+                }
+
+                MethodInfo prefix = typeof(BanditEncounterDialoguePatch)
+                    .GetMethod(
+                        nameof(Prefix),
+                        BindingFlags.Static | BindingFlags.NonPublic);
+
+                harmony.Patch(
+                    target,
+                    prefix: new HarmonyMethod(prefix));
+
+                BanditLog.Log(
+                    "[BanditDialogue] GetSentenceMatch patched.");
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[BanditDialogue] Patch failed: " + e);
+            }
+        }
+
+        private static bool Prefix(
+            ConversationManager __instance,
+            int __0,
+            ref bool __result)
+        {
+            try
+            {
+                if (Campaign.Current == null ||
+                    Campaign.Current.CurrentConversationContext !=
+                        ConversationContext.PartyEncounter)
+                {
+                    return true;
+                }
+
+                MobileParty party = MobileParty.ConversationParty;
+                Hero hero = Hero.OneToOneConversationHero;
+
+                // Only our custom hero-led bandit parties.
+                if (party == null ||
+                    !(party.PartyComponent is HeroBanditPartyComponent) ||
+                    !party.IsBandit ||
+                    hero == null ||
+                    hero.IsPrisoner ||
+                    !ReferenceEquals(party.LeaderHero, hero))
+                {
+                    return true;
+                }
+
+                var sentences = _sentencesField.GetValue(__instance)
+                    as List<ConversationSentence>;
+
+                var states = _stateMapField.GetValue(__instance)
+                    as Dictionary<string, int>;
+
+                if (sentences == null || states == null ||
+                    __0 < 0 || __0 >= sentences.Count)
+                {
+                    return true;
+                }
+
+                ConversationSentence sentence = sentences[__0];
+
+                if (sentence == null)
+                    return true;
+
+                foreach (KeyValuePair<string, int> state in states)
+                {
+                    string name = state.Key;
+
+                    if (name == null || name == "lord_pretalk")
+                        continue;
+
+                    bool isLordState =
+                        name.Contains("lord_") ||
+                        name.Contains("_lord");
+
+                    if (!isLordState)
+                        continue;
+
+                    if (sentence.InputToken == state.Value ||
+                        sentence.OutputToken == state.Value)
+                    {
+                        if (!_loggedBlock)
+                        {
+                            _loggedBlock = true;
+                            BanditLog.Log(
+                                "[BanditDialogue] blocked lord state=" +
+                                name + ", party=" + party.StringId);
+                        }
+
+                        __result = false;
+                        return false;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[BanditDialogue] Filter failed: " + e);
+            }
+
+            // Let the game evaluate all other dialogue normally.
+            return true;
+        }
+    }
+}

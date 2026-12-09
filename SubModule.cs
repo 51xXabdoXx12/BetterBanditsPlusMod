@@ -19,6 +19,7 @@ namespace BetterBandits
             base.OnSubModuleLoad();
 
             HarmonyInstance.PatchAll(typeof(SubModule).Assembly);
+            BanditEncounterDialoguePatch.Apply(HarmonyInstance);
             BanditLog.Log("=== BetterBanditsPlus loaded; Harmony patches applied. ===");
             // Must run before the game reads ModuleData, which happens before the main menu.
             var s = BetterBanditsSettings.Instance;
