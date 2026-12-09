@@ -398,11 +398,39 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             {
                 try
                 {
-                    if (hero.IsPrisoner) EndCaptivityAction.ApplyByEscape(hero, null);
-                    if (hero.IsAlive) KillCharacterAction.ApplyByRemove(hero, true);
-                    _banditLeaders.Remove(hero);
+                    // Recheck the actual captor before removing the hero.
+                    if (hero == null ||
+                        !hero.IsAlive ||
+                        !hero.IsPrisoner ||
+                        hero.PartyBelongedToAsPrisoner != ep.Party ||
+                        ep.Party == PartyBase.MainParty ||
+                        BanditBountyBehavior.IsWantedLeader(hero))
+                    {
+                        continue;
+                    }
+
+                    KillCharacterAction.ApplyByRemove(hero, false);
+
+                    if (hero.IsDead)
+                    {
+                        _banditLeaders.Remove(hero);
+
+                        BanditLog.Log(
+                            "[Leader] non-player prisoner removed: " +
+                            hero.StringId);
+                    }
+                    else
+                    {
+                        BanditLog.Log(
+                            "[Leader] removal not confirmed: " +
+                            hero.StringId);
+                    }
                 }
-                catch { }
+                catch (Exception e)
+                {
+                    BanditLog.Log(
+                        "[Leader] non-player prisoner removal failed: " + e);
+                }
             }
         }
 
@@ -591,11 +619,29 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
                 if (captorParty == MobileParty.MainParty?.Party) continue;
                 try
                 {
-                    EndCaptivityAction.ApplyByEscape(hero, null);
-                    KillCharacterAction.ApplyByRemove(hero, true);
-                    _banditLeaders.Remove(hero);
+                    // Never remove a prisoner held by the player.
+                    if (hero.IsPrisoner &&
+                        hero.PartyBelongedToAsPrisoner != null &&
+                        hero.PartyBelongedToAsPrisoner != PartyBase.MainParty &&
+                        !BanditBountyBehavior.IsWantedLeader(hero))
+                    {
+                        KillCharacterAction.ApplyByRemove(hero, false);
+
+                        if (hero.IsDead)
+                        {
+                            _banditLeaders.Remove(hero);
+
+                            BanditLog.Log(
+                                "[Leader] loaded non-player prisoner removed: " +
+                                hero.StringId);
+                        }
+                    }
                 }
-                catch { }
+                catch (Exception e)
+                {
+                    BanditLog.Log(
+                        "[Leader] loaded prisoner removal failed: " + e);
+                }
 
             }
             CleanupBanditLeaders();

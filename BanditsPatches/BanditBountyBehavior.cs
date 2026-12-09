@@ -620,7 +620,27 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         string tagPrefix = BBText.S("bb_wanted_tag", "[WANTED]") + " ";
         if (best.Party != null)
             best.Party.SetCustomName(new TaleWorlds.Localization.TextObject("{=!}" + tagPrefix + partyName));
+        // Test: add the wanted tag to the leader's name.
+        if (face != null && face.Name != null)
+        {
+            string fullName = face.Name.ToString();
+            string firstName = face.FirstName != null
+                ? face.FirstName.ToString()
+                : fullName;
 
+            if (!fullName.StartsWith(tagPrefix))
+                fullName = tagPrefix + fullName;
+
+            if (!firstName.StartsWith(tagPrefix))
+                firstName = tagPrefix + firstName;
+
+            face.SetName(
+                new TaleWorlds.Localization.TextObject("{=!}" + fullName),
+                new TaleWorlds.Localization.TextObject("{=!}" + firstName));
+
+            BanditLog.Log(
+                "[WantedDiag] tagged leader name: " + face.StringId);
+        }
         _partyBounties[best.StringId] = true;
         Settlement targetTown = FindNearestTown(best);
         if (targetTown != null)
