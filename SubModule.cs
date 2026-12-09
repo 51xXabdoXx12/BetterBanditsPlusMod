@@ -20,8 +20,6 @@ namespace BetterBandits
 
             HarmonyInstance.PatchAll(typeof(SubModule).Assembly);
             BanditLog.Log("=== BetterBanditsPlus loaded; Harmony patches applied. ===");
-            try { BanditSpeakerPatch.Apply(HarmonyInstance); }
-            catch (Exception e) { BanditLog.Log("[Speaker] apply failed: " + e.Message); }
             // Must run before the game reads ModuleData, which happens before the main menu.
             var s = BetterBanditsSettings.Instance;
             XmlLoader.ApplyDifficulty(s != null ? s.GetDifficulty() : BanditDifficulty.Medium);
@@ -64,6 +62,7 @@ namespace BetterBandits
                 campaignStarter.AddBehavior(new BanditPartyCapBehavior());
                 campaignStarter.AddBehavior(new AmbusherSpawnBehavior()); 
                 campaignStarter.AddBehavior(new BanditUpgradeFilterBehavior());
+                campaignStarter.AddBehavior(new BanditExecutionGroundBehavior());
                 if (XmlLoader.IsModuleEnabled("NavalDLC"))
                 {
                     campaignStarter.AddBehavior(new NavalBanditShipsBehavior());
@@ -77,6 +76,9 @@ namespace BetterBandits
             if (CapturedPopupScreen.Tick(dt)) return;
             if (BanditReleasePopup.Tick(dt)) return;
             PlunderPopupScreen.Tick(dt);
+            Campaign.Current?
+            .GetCampaignBehavior<BanditExecutionGroundBehavior>()?
+            .TickExecutionReports();
         }
         // Attach the bandit battle-tactics behavior to every mission. It self-
         // gates to field/hideout battles with a bandit team (see the class), so

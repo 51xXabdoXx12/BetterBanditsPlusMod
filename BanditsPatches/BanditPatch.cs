@@ -699,7 +699,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     {
         switch (d)
         {
-            case BanditDifficulty.Hard: return 1.00f;
+            case BanditDifficulty.Hard: return 0.10f;
             case BanditDifficulty.Medium: return 0.05f;
             case BanditDifficulty.Easy: return 0.03f;
             default: return 0f;
@@ -1056,6 +1056,9 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
                 DiscardLeader(leader, party, false);
                 return;
             }
+            // Diagnostic test: classify newly created bandit leaders as lords.
+            leader.SetNewOccupation(Occupation.Lord);
+
 
             string leaderName = PickLeaderName(template.IsFemale);
             var nameText = new TaleWorlds.Localization.TextObject("{=!}" + leaderName);

@@ -35,18 +35,22 @@ namespace BetterBandits
         private static bool IsCappable(MobileParty p)
         {
             if (p == null || !p.IsActive || p == MobileParty.MainParty) return false;
+
+            // Wanted parties must not be removed by the party cap.
+            if (BanditBountyBehavior.IsWantedParty(p)) return false;
+
             if (IsAmbusherParty(p)) return false;
             if (p.MapFaction == null || !p.MapFaction.IsBanditFaction) return false;
             if (p.IsBanditBossParty || p.MapEvent != null || p.CurrentSettlement != null) return false;
             if (p.IsCurrentlyUsedByAQuest) return false;
-            if(p.Army != null) return false;
-            // لا تحذف ما يطاردك أو قريب منك
+            if (p.Army != null) return false;
+
             if (p.TargetParty == MobileParty.MainParty) return false;
+
             var main = MobileParty.MainParty;
             if (main != null && p.Position.DistanceSquared(main.Position) < SafeDistance * SafeDistance)
                 return false;
 
-            // لا تحذف من يحمل أسرى
             if (p.PrisonRoster != null && p.PrisonRoster.TotalManCount > 0) return false;
 
             return true;
@@ -146,6 +150,12 @@ namespace BetterBandits
                     .Take(MaxRemovalsPerDay))
                 {
                     var party = kv.Key;
+                    // Recheck in case the party became wanted after the removal list was built.
+                    if (BanditBountyBehavior.IsWantedParty(party))
+                    {
+                        Log("skipped wanted party: " + party.StringId);
+                        continue;
+                    }
                     try
                     {
                         Log("removing " + Describe(party) + " | reason: " + kv.Value);

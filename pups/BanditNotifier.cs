@@ -11,6 +11,8 @@ namespace BetterBandits
         public const uint WantedColor = 0xFF6347FF;   // red
         public const uint ReleaseColor = 0xDA70D6FF;   // purple
         public const uint CapturedColor = 0xFFA500FF;   // برتقالي
+
+        public const uint ExecutionColor = 0xFFD700FF; // gold
         public static bool PopupsEnabled
         {
             get

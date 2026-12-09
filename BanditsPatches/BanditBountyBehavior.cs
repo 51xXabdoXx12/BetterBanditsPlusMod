@@ -49,8 +49,7 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     private readonly HashSet<string> _wantedPrisonerIds = new HashSet<string>();
 
     // ===== نظام الأسر والبيع بالمدينة =====
-    // true = إذا القائد مات بالمعركة (ما نقدر نأسره) تندفع الجائزة مباشرة. false = لا جائزة.
-    private const bool PayDirectIfNoPrisoner = true;
+    // الجائزة لا تُدفع أبداً فور المعركة: تُستلم من المدينة (أسير أو قتيل).
     // القوائم اللي تظهر فيها خيار البيع (town = المدن)
     private static readonly string[] SellMenus = { "town" };
 
@@ -64,6 +63,20 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     private Dictionary<string, string> _bountyTownByParty = new Dictionary<string, string>();
     // hero StringId -> town StringId (تأكيد المدينة بعد الأسر)
     private Dictionary<string, string> _saleTownByHero = new Dictionary<string, string>();
+    // hero StringId -> عدد جنود الحزب (لحساب العلاقة عند التسليم)
+    private Dictionary<string, int> _saleRelief = new Dictionary<string, int>();
+    // Party ID -> reward data waiting for the post-battle outcome.
+
+    // غير محفوظة: أحزاب مطلوبة شاركت بمعركة اللاعب (القرار النهائي عند نهاية المعركة)
+    private readonly Dictionary<MapEvent, HashSet<string>> _wantedInEvent = new Dictionary<MapEvent, HashSet<string>>();
+    // Party IDs recovered from events that were in progress when saving.
+    private readonly HashSet<string> _restoredWantedEventIds =
+        new HashSet<string>();
+    // غير محفوظة: أحزاب مطلوبة دُمّرت أثناء معركة للاعب، تُحسم بعد نهايتها
+    private readonly HashSet<string> _deferredDestroyed = new HashSet<string>();
+    // محمّل من الحفظ: party StringId -> settlement StringId (يُحوَّل لكائنات عند بدء الجلسة)
+    private Dictionary<string, string> _loadedTrackedIds = new Dictionary<string, string>();
+
     // يستدعيه BanditLeaderBehavior: القائد المطلوب (حي أو أسير ينتظر البيع) لا يُقتل بالتنظيف
     public static bool IsWantedLeader(Hero h)
     {
@@ -86,7 +99,81 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         dataStore.SyncData("BetterBandits_SaleTownByHero", ref _saleTownByHero);
         if (_bountyTownByParty == null) _bountyTownByParty = new Dictionary<string, string>();
         if (_saleTownByHero == null) _saleTownByHero = new Dictionary<string, string>();
+
+        dataStore.SyncData("BetterBandits_SaleRelief", ref _saleRelief);
+        if (_saleRelief == null) _saleRelief = new Dictionary<string, int>();
+
+        // أقرب نقطة مراقَبة لكل حزب: تُحفظ حتى لا تبقى علامات يتيمة بعد التحميل
+        var trackedIds = new Dictionary<string, string>();
+        if (dataStore.IsSaving)
+        {
+            foreach (var kv in _bountyTrackedSettlements)
+                if (kv.Value != null) trackedIds[kv.Key] = kv.Value.StringId;
+        }
+        dataStore.SyncData("BetterBandits_BountyTrackedIds", ref trackedIds);
+        if (dataStore.IsLoading)
+            _loadedTrackedIds = trackedIds ?? new Dictionary<string, string>();
+
+
+
+        // Save deferred destroyed party IDs as a list.
+        List<string> deferredIds = dataStore.IsSaving
+            ? _deferredDestroyed.ToList()
+            : new List<string>();
+
+        dataStore.SyncData(
+            "BetterBandits_DeferredDestroyedPartyIds",
+            ref deferredIds);
+
+        // Save party IDs from active event records, not MapEvent objects.
+        List<string> eventPartyIds = new List<string>();
+
+        if (dataStore.IsSaving)
+        {
+            var ids = new HashSet<string>(_restoredWantedEventIds);
+
+            foreach (var partyIds in _wantedInEvent.Values)
+            {
+                foreach (string id in partyIds)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        ids.Add(id);
+                }
+            }
+
+            eventPartyIds = ids.ToList();
+        }
+
+        dataStore.SyncData(
+            "BetterBandits_UnresolvedEventPartyIds",
+            ref eventPartyIds);
+
+        if (dataStore.IsLoading)
+        {
+            _deferredDestroyed.Clear();
+
+            if (deferredIds != null)
+            {
+                foreach (string id in deferredIds)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _deferredDestroyed.Add(id);
+                }
+            }
+
+            _restoredWantedEventIds.Clear();
+
+            if (eventPartyIds != null)
+            {
+                foreach (string id in eventPartyIds)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _restoredWantedEventIds.Add(id);
+                }
+            }
+        }
     }
+
     private static Settlement FindNearestTown(MobileParty party)
     {
         Settlement nearest = null;
@@ -99,20 +186,73 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         }
         return nearest;
     }
+
+    // ===================== إلغاء المطلوب =====================
+    private enum BountyEnd { Destroyed, Escaped, Defeated, Unresolved }
+    // يزيل كل بيانات المطلوب، وعلامتي القرية والمدينة، ويعرض إشعاراً بالسبب
+    private void CancelBounty(string id, BountyEnd reason)
+    {
+        string leaderName = null;
+
+        _deferredDestroyed.Remove(id);
+        _restoredWantedEventIds.Remove(id);
+        try
+        {
+            string hid;
+            if (_wantedLeaderByParty.TryGetValue(id, out hid))
+            {
+                Hero h = Hero.AllAliveHeroes.FirstOrDefault(x => x != null && x.StringId == hid);
+                if (h != null && h.Name != null) leaderName = h.Name.ToString();
+            }
+        }
+        catch { }
+
+        ReleaseMarkers(id);                 // قبل حذف _bountyTownByParty
+        _bountyTownByParty.Remove(id);
+        _dangerSnapshot.Remove(id);
+        _partyBounties.Remove(id);
+        _wantedLeaderByParty.Remove(id);
+
+        string msg;
+        switch (reason)
+        {
+            case BountyEnd.Escaped:
+                msg = (leaderName ?? "The wanted bandit leader") + " got away. The bounty is cancelled.";
+                break;
+            case BountyEnd.Defeated:
+                msg = (leaderName != null ? leaderName + "'s band" : "The wanted bandits")
+                    + " defeated you. The bounty is cancelled.";
+                break;
+            case BountyEnd.Unresolved:
+                msg = "The bounty could not be resolved because its leader or delivery town was unavailable.";
+                break;
+            default:
+                msg = leaderName != null
+                    ? "The wanted party of " + leaderName + " has been destroyed. The bounty is cancelled."
+                    : "A wanted bandit party has been destroyed. The bounty is cancelled.";
+                break;
+        }
+
+        InformationManager.DisplayMessage(new InformationMessage(msg, Color.FromUint(0xFF8800FF)));
+        BanditLog.Log("[Bounty] cancelled (" + reason + "): " + id + (leaderName != null ? " (" + leaderName + ")" : ""));
+    }
+
     private void OnMobilePartyDestroyed(MobileParty party, PartyBase destroyer)
     {
         if (party == null || party.StringId == null) return;
         string id = party.StringId;
         if (!_partyBounties.ContainsKey(id)) return;
 
-        // إذا اللاعب هو اللي دمّرها، خلّي البونتي لـ OnMapEventEnded حتى تندفع المكافأة
-        if (destroyer?.MapEvent?.IsPlayerMapEvent == true) return;
+        // اللاعب في معركة: القرار (جائزة / فشل) يُحسم عند نهايتها، فلا إشعار ولا إلغاء هنا
+        bool playerInvolved =
+            destroyer?.MapEvent?.IsPlayerMapEvent == true
+            || party.MapEvent?.IsPlayerMapEvent == true
+            || MobileParty.MainParty?.MapEvent != null
+            || _wantedInEvent.Values.Any(set => set.Contains(id));
 
-        ReleaseMarkers(id);
-        _bountyTownByParty.Remove(id);
-        _dangerSnapshot.Remove(id);
-        _partyBounties.Remove(id);
-        _wantedLeaderByParty.Remove(id);
+        if (playerInvolved) { _deferredDestroyed.Add(id); return; }
+
+        CancelBounty(id, BountyEnd.Destroyed);   // دمّره غير اللاعب
     }
 
     // danger score = troop count weighted by average troop tier
@@ -231,8 +371,19 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         try
         {
             if (mapEvent == null) return;
+            HashSet<string> wanted = null;
             foreach (var pb in mapEvent.InvolvedParties)
-                SnapshotDanger(pb?.MobileParty);
+            {
+                MobileParty mp = pb?.MobileParty;
+                SnapshotDanger(mp);
+                if (mp != null && mp.StringId != null && _partyBounties.ContainsKey(mp.StringId))
+                {
+                    if (wanted == null) wanted = new HashSet<string>();
+                    wanted.Add(mp.StringId);
+                }
+            }
+            if (wanted != null && mapEvent.IsPlayerMapEvent)
+                _wantedInEvent[mapEvent] = wanted;
         }
         catch (System.Exception ex) { BanditLog.Log("[Bounty] snapshot failed: " + ex.Message); }
     }
@@ -286,26 +437,93 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         }
 
         // أسير مطلوب ما عاد أسيراً عندنا (هرب/انباع/مات): نحذف استحقاقه
-        foreach (var hid in _saleGold.Keys.ToList())
+        foreach (string hid in _saleGold.Keys.ToList())
         {
-            Hero h = Hero.AllAliveHeroes.FirstOrDefault(x => x != null && x.StringId == hid);
-            if (h == null || !h.IsPrisoner)
+            // Dead-leader claims do not require a prisoner.
+            if (hid.StartsWith("dead_"))
+                continue;
+
+            Hero hero = Hero.FindFirst(h => h != null && h.StringId == hid);
+
+            if (hero == null)
             {
+                // A missing hero is not proof of death or escape.
+                BanditLog.Log("[Bounty] sale leader not found; claim kept: " + hid);
+                continue;
+            }
+
+            if (hero.IsDead)
+            {
+                string deadKey = "dead_hero_" + hid;
+
+                if (_saleGold.ContainsKey(deadKey))
+                {
+                    BanditLog.Log("[Bounty] dead claim key already exists: " + deadKey);
+                    continue;
+                }
+
+                // Move the existing reward to a dead-leader claim.
+                _saleGold[deadKey] = _saleGold[hid];
+
+                if (_saleItems.TryGetValue(hid, out string items))
+                    _saleItems[deadKey] = items;
+
+                if (_saleRelief.TryGetValue(hid, out int troops))
+                    _saleRelief[deadKey] = troops;
+
+                if (_saleTownByHero.TryGetValue(hid, out string townId))
+                    _saleTownByHero[deadKey] = townId;
+
                 _saleGold.Remove(hid);
                 _saleItems.Remove(hid);
+                _saleRelief.Remove(hid);
+                _saleTownByHero.Remove(hid);
 
-                if (_saleTownByHero.TryGetValue(hid, out string lostTownId))
+                BanditLog.Log("[Bounty] prisoner died; claim kept for delivery: " + hid);
+
+                InformationManager.DisplayMessage(new InformationMessage(
+                    "The wanted bandit leader has died. You can still claim the bounty in the assigned town.",
+                    Color.FromUint(0xFFD700FF)));
+
+                continue;
+            }
+
+            if (!hero.IsAlive)
+            {
+                // Do not guess the outcome of an unresolved hero state.
+                BanditLog.Log("[Bounty] sale leader state unresolved: " + hid);
+                continue;
+            }
+
+            bool heldByPlayer =
+                hero.IsPrisoner &&
+                hero.PartyBelongedToAsPrisoner == PartyBase.MainParty;
+
+            if (heldByPlayer)
+                continue;
+
+            // The leader escaped, was sold, or is no longer held by the player.
+            _saleGold.Remove(hid);
+            _saleItems.Remove(hid);
+            _saleRelief.Remove(hid);
+
+            if (_saleTownByHero.TryGetValue(hid, out string lostTownId))
+            {
+                _saleTownByHero.Remove(hid);
+
+                Settlement lostTown =
+                    TaleWorlds.ObjectSystem.MBObjectManager.Instance
+                        .GetObject<Settlement>(lostTownId);
+
+                if (lostTown != null &&
+                    !IsSettlementNeeded(lostTown, null) &&
+                    Campaign.Current.VisualTrackerManager.CheckTracked(lostTown))
                 {
-                    _saleTownByHero.Remove(hid);
-                    bool stillNeeded = _saleTownByHero.Values.Any(v => v == lostTownId);
-                    if (!stillNeeded)
-                    {
-                        Settlement lostTown = TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<Settlement>(lostTownId);
-                        if (lostTown != null)
-                            Campaign.Current.VisualTrackerManager.RemoveTrackedObject(lostTown);
-                    }
+                    Campaign.Current.VisualTrackerManager.RemoveTrackedObject(lostTown);
                 }
             }
+
+            BanditLog.Log("[Bounty] prisoner no longer held by player; claim removed: " + hid);
         }
 
         // مو وقت فحص باونتي جديد
@@ -315,7 +533,12 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         var alive = new HashSet<string>(MobileParty.All.Where(p => p != null && p.IsActive).Select(p => p.StringId));
         foreach (var id in _partyBounties.Keys.ToList())
         {
+            if (_restoredWantedEventIds.Contains(id)) continue;
             if (alive.Contains(id)) continue;
+            if (_deferredDestroyed.Contains(id)) continue;
+
+            if (_wantedInEvent.Values.Any(set => set.Contains(id)))
+                continue;
             ReleaseMarkers(id);
             _bountyTownByParty.Remove(id);
             _partyBounties.Remove(id);
@@ -325,6 +548,9 @@ public class BanditBountyBehavior : CampaignBehaviorBase
 
         var mainParty = MobileParty.MainParty;
         if (mainParty == null) return;
+
+        // لا نحدد مطلوباً جديداً أثناء معركة أو مواجهة للاعب
+        if (mainParty.MapEvent != null || TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.Current != null) return;
 
         var pool = new List<(MobileParty party, Hero hero)>();
         int nBandit = 0, nNear = 0, biggestNear = 0;
@@ -336,7 +562,7 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         foreach (var entry in tracked)
         {
             MobileParty party = entry.party;
-            if (party.MapEvent != null) continue;
+            if (party == null || party.MapEvent != null || party.MapEventSide != null) continue;
             if (_partyBounties.ContainsKey(party.StringId)) continue;
             nBandit++;
 
@@ -364,8 +590,6 @@ public class BanditBountyBehavior : CampaignBehaviorBase
 
         if (best == null) return;
 
-
-
         string partyName = BBText.S("bb_wanted_party_name", "{LEADER}'s",
                                     ("LEADER", face.Name != null ? face.Name.ToString() : "?"));
         string tagPrefix = BBText.S("bb_wanted_tag", "[WANTED]") + " ";
@@ -377,7 +601,7 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         if (targetTown != null)
             _bountyTownByParty[best.StringId] = targetTown.StringId;
         _wantedLeaderByParty[best.StringId] = face.StringId;
-        _nextBountyCheckTime = CampaignTime.DaysFromNow(MBRandom.RandomInt(1,10));
+        _nextBountyCheckTime = CampaignTime.DaysFromNow(MBRandom.RandomInt(1, 10));
 
         Settlement nearest = FindNearestSettlement(best);
         if (nearest != null)
@@ -426,155 +650,289 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         return Math.Max(MinWantedTroops, (int)Math.Round(MaxWantedTroops * density));
     }
 
+    // كل الأحزاب المطلوبة التي شاركت بالمعركة (المسجلة عند البداية + الموجودة على الجانبين الآن)
+    private List<string> CollectWantedIds(MapEvent mapEvent)
+    {
+        var ids = new HashSet<string>();
+        HashSet<string> recorded;
+        if (_wantedInEvent.TryGetValue(mapEvent, out recorded))
+            foreach (var id in recorded) ids.Add(id);
+
+        foreach (BattleSideEnum side in new[] { BattleSideEnum.Attacker, BattleSideEnum.Defender })
+        {
+            MapEventSide s = mapEvent.GetMapEventSide(side);
+            if (s == null) continue;
+            foreach (MapEventParty ep in s.Parties)
+            {
+                string pid = ep?.Party?.MobileParty?.StringId;
+                if (pid != null && _partyBounties.ContainsKey(pid)) ids.Add(pid);
+            }
+        }
+        ids.RemoveWhere(id => !_partyBounties.ContainsKey(id));
+        return ids.ToList();
+    }
+
     private void OnMapEventEnded(MapEvent mapEvent)
     {
+        bool completed = false;
+
         try
         {
-            if (mapEvent == null) return;
-            if (!BetterBanditsSettings.Instance?.EnableBountySystem ?? true) return;
-
-            BattleSideEnum winnerSide = mapEvent.WinningSide;
-            if (winnerSide == BattleSideEnum.None) return;
-            if (mapEvent.PlayerSide == BattleSideEnum.None || mapEvent.PlayerSide != winnerSide) return;
-
-            BattleSideEnum loserSide = winnerSide == BattleSideEnum.Attacker
-                ? BattleSideEnum.Defender : BattleSideEnum.Attacker;
-            MapEventSide losingSide = mapEvent.GetMapEventSide(loserSide);
-            if (losingSide == null) return;
-
-            int totalGold = 0;
-            int playerStartCount = 0;
-            foreach (MapEventParty wp in mapEvent.GetMapEventSide(winnerSide).Parties)
-                playerStartCount += wp.HealthyManCountAtStart;
-            var bonusItems = new List<ItemObject>();
-            var capturedNames = new List<string>();
-            string bountyLocation = null;
-            Settlement reliefSettlement = null;
-            int reliefTroops = 0;
-
-            foreach (MapEventParty ep in losingSide.Parties)
+            OnMapEventEndedCore(mapEvent);
+            completed = true;
+        }
+        catch (Exception ex)
+        {
+            BanditLog.Log("[Bounty] OnMapEventEnded failed: " + ex);
+        }
+        finally
+        {
+            try
             {
-                if (ep?.Party?.MobileParty == null) continue;
-                if (!ep.Party.MobileParty.IsBandit) continue;
+                if (completed && mapEvent != null)
+                    _wantedInEvent.Remove(mapEvent);
 
-                string pid = ep.Party.MobileParty.StringId;
-                if (!_partyBounties.ContainsKey(pid)) continue;
-
-                // العلاقة تروح للمدينة المطلوب فيها (مدينة التسليم)، وإذا ما وُجدت نرجع لأقرب مدينة/قرية
-                if (reliefSettlement == null)
+                // Remove IDs that have already been resolved or cancelled.
+                foreach (string id in _deferredDestroyed.ToList())
                 {
-                    if (_bountyTownByParty.TryGetValue(pid, out string wantedTownId))
-                        reliefSettlement = TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<Settlement>(wantedTownId);
-                    if (reliefSettlement == null)
-                        reliefSettlement = FindNearestNotableSettlement(ep.Party.MobileParty)
-                                           ?? FindNearestNotableSettlement(MobileParty.MainParty);
+                    if (!_partyBounties.ContainsKey(id))
+                        _deferredDestroyed.Remove(id);
                 }
-                reliefTroops += ep.HealthyManCountAtStart;
+            }
+            catch (Exception ex)
+            {
+                BanditLog.Log("[Bounty] post-event cleanup failed: " + ex);
+            }
+        }
+    }
+    private void OnMapEventEndedCore(MapEvent mapEvent)
+    {
+        if (mapEvent == null) return;
+        if (!BetterBanditsSettings.Instance?.EnableBountySystem ?? true) return;
 
-                if (_bountyTrackedSettlements.TryGetValue(pid, out Settlement tracked))
+        BattleSideEnum playerSide = mapEvent.PlayerSide;
+        if (playerSide == BattleSideEnum.None) return;
+
+        BattleSideEnum winnerSide = mapEvent.WinningSide;
+
+        // The player did not win: cancel the bounties from this battle.
+        if (winnerSide != playerSide)
+        {
+            foreach (string id in CollectWantedIds(mapEvent))
+            {
+                CancelBounty(
+                    id,
+                    winnerSide == BattleSideEnum.None
+                        ? BountyEnd.Escaped
+                        : BountyEnd.Defeated);
+            }
+
+            return;
+        }
+
+        BattleSideEnum loserSide =
+            winnerSide == BattleSideEnum.Attacker
+                ? BattleSideEnum.Defender
+                : BattleSideEnum.Attacker;
+
+        MapEventSide winningSide = mapEvent.GetMapEventSide(winnerSide);
+        MapEventSide losingSide = mapEvent.GetMapEventSide(loserSide);
+
+        if (winningSide == null || losingSide == null)
+            return;
+
+        int playerStartCount = 0;
+
+        foreach (MapEventParty wp in winningSide.Parties)
+            playerStartCount += wp.HealthyManCountAtStart;
+
+        var capturedNames = new List<string>();
+        var processed = new HashSet<string>();
+
+        foreach (MapEventParty ep in losingSide.Parties)
+        {
+            MobileParty party = ep?.Party?.MobileParty;
+
+            if (party == null || !party.IsBandit)
+                continue;
+
+            string pid = party.StringId;
+
+            if (string.IsNullOrEmpty(pid) ||
+                !_partyBounties.ContainsKey(pid))
+            {
+                continue;
+            }
+
+            processed.Add(pid);
+
+            if (!_wantedLeaderByParty.TryGetValue(pid, out string heroId) ||
+                string.IsNullOrEmpty(heroId))
+            {
+                BanditLog.Log("[Bounty] leader ID missing: " + pid);
+                CancelBounty(pid, BountyEnd.Unresolved);
+                continue;
+            }
+
+            Hero leader = Hero.FindFirst(
+                h => h != null && h.StringId == heroId);
+
+            if (leader == null)
+            {
+                // A missing hero is not proof of death or escape.
+                BanditLog.Log("[Bounty] leader not found: " + heroId);
+                CancelBounty(pid, BountyEnd.Unresolved);
+                continue;
+            }
+
+            bool capturedByPlayer =
+                leader.IsPrisoner &&
+                leader.PartyBelongedToAsPrisoner == PartyBase.MainParty;
+
+            bool isDead = leader.IsDead;
+
+            if (!capturedByPlayer && !isDead)
+            {
+                if (!leader.IsAlive)
                 {
-                    if (bountyLocation == null)
-                        bountyLocation = tracked?.Name?.ToString();
+                    BanditLog.Log("[Bounty] leader state unresolved: " + heroId);
+                    CancelBounty(pid, BountyEnd.Unresolved);
+                    continue;
                 }
 
-                float multiplier = GetStrengthBonusMultiplier(ep.HealthyManCountAtStart, playerStartCount);
-                float danger = _dangerSnapshot.TryGetValue(pid, out float snap)
-                    ? snap
-                    : System.Math.Max(GetDangerScore(ep.Party.MobileParty), ep.HealthyManCountAtStart * 3f);
-                float strengthFactor = RewardStrengthFactor(danger);
-                int reward = (int)(RollBountyGold() * multiplier * strengthFactor);
-                BanditLog.Log("[Bounty] reward danger=" + (int)danger + " strengthFactor=" + strengthFactor.ToString("0.00")
-                    + " sizeMult=" + multiplier.ToString("0.00") + " => " + reward);
+                // Alive but not the player's prisoner.
+                BanditLog.Log("[Bounty] leader escaped or was captured by another party: " + heroId);
+                CancelBounty(pid, BountyEnd.Escaped);
+                continue;
+            }
 
-                var rolledItems = new List<ItemObject>();
-                if (MBRandom.RandomFloat <= GetBountyItemChance())
-                {
-                    ItemObject item = BanditPlunder.RollBountyGearItem(ep.Party.MobileParty);
-                    if (item != null) rolledItems.Add(item);
-                }
+            if (!_bountyTownByParty.TryGetValue(pid, out string townId) ||
+                string.IsNullOrEmpty(townId))
+            {
+                BanditLog.Log("[Bounty] delivery town ID missing: " + pid);
+                CancelBounty(pid, BountyEnd.Unresolved);
+                continue;
+            }
 
-                // القائد المطلوب يصير أسيراً عند اللاعب، والجائزة تنتظر تسليمه بالمدينة
-                Hero wantedHero = TryCaptureWantedLeader(pid);
-                if (wantedHero != null)
-                {
-                    _saleGold[wantedHero.StringId] = reward;
-                    _saleItems[wantedHero.StringId] = string.Join(",", rolledItems.Select(i => i.StringId));
-                    capturedNames.Add(wantedHero.Name != null ? wantedHero.Name.ToString() : "?");
-                    if (_bountyTownByParty.TryGetValue(pid, out string townId))
-                    {
-                        _saleTownByHero[wantedHero.StringId] = townId;
+            Settlement town =
+                TaleWorlds.ObjectSystem.MBObjectManager.Instance
+                    .GetObject<Settlement>(townId);
 
-                        Settlement saleTown = TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<Settlement>(townId);
-                        if (saleTown != null)
-                        {
-                            TrackSettlement(saleTown);
-                            BanditLog.Log("[Sale] marker on " + saleTown.Name);
-                        }
-                    }
-                }
-                else if (PayDirectIfNoPrisoner)
-                {
-                    totalGold += reward;
-                    bonusItems.AddRange(rolledItems);
-                }
+            if (town == null || !town.IsTown)
+            {
+                BanditLog.Log("[Bounty] delivery town not found: " + townId);
+                CancelBounty(pid, BountyEnd.Unresolved);
+                continue;
+            }
+
+            string claimKey = capturedByPlayer ? heroId : "dead_" + pid;
+
+            // Do not overwrite an existing delivery claim.
+            if (_saleGold.ContainsKey(claimKey))
+            {
+                BanditLog.Log("[Bounty] claim already exists: " + claimKey);
 
                 _wantedLeaderByParty.Remove(pid);
                 _partyBounties.Remove(pid);
                 _dangerSnapshot.Remove(pid);
-                ReleaseMarkers(pid);          // يزيل علامة الحزب، ويبقي مدينة التسليم إذا في أسير ينتظر
+                _deferredDestroyed.Remove(pid);
+                _restoredWantedEventIds.Remove(pid);
+
+                ReleaseMarkers(pid);
                 _bountyTownByParty.Remove(pid);
+                continue;
             }
 
-            if (totalGold > 0)
-                BanditPlunder.QueueBountyReward(totalGold, null);
+            float multiplier = GetStrengthBonusMultiplier(
+                ep.HealthyManCountAtStart,
+                playerStartCount);
 
-            var itemsToQueue = new List<ItemObject>();
-            foreach (ItemObject item in bonusItems)
-                itemsToQueue.Add(item);
-            if (itemsToQueue.Count > 0)
-                BanditPlunder.QueueBountyReward(0, itemsToQueue);
+            float danger = _dangerSnapshot.TryGetValue(pid, out float snap)
+                ? snap
+                : System.Math.Max(
+                    GetDangerScore(party),
+                    ep.HealthyManCountAtStart * 3f);
 
-            string reliefLine = ApplyRelief(reliefSettlement, reliefTroops);
+            float strengthFactor = RewardStrengthFactor(danger);
 
-            if (capturedNames.Count > 0)
+            int reward = (int)(
+                RollBountyGold() * multiplier * strengthFactor);
+
+            var rolledItems = new List<ItemObject>();
+
+            if (MBRandom.RandomFloat <= GetBountyItemChance())
             {
-                // نافذة الأسر: بدون صورة الشخصية، وفيها سطر العلاقة مع المدينة
-                CapturedPopupScreen.Show(
-                    BBText.S("bb_captured_title", "Bandit Leader Captured"),
-                    BBText.S("bb_captured_flavor",
-                        "{HERO} is now your prisoner. Hand him over in a town to claim the bounty.",
-                        ("HERO", string.Join(", ", capturedNames))),
-                    reliefLine);
+                ItemObject item = BanditPlunder.RollBountyGearItem(party);
+                if (item != null)
+                    rolledItems.Add(item);
             }
-            else if (reliefLine != null)
+
+            _saleGold[claimKey] = reward;
+            _saleItems[claimKey] =
+                string.Join(",", rolledItems.Select(i => i.StringId));
+            _saleRelief[claimKey] = ep.HealthyManCountAtStart;
+            _saleTownByHero[claimKey] = townId;
+
+            TrackSettlement(town);
+
+            // The delivery claim now exists; remove the active party bounty.
+            _wantedLeaderByParty.Remove(pid);
+            _partyBounties.Remove(pid);
+            _dangerSnapshot.Remove(pid);
+            _deferredDestroyed.Remove(pid);
+            _restoredWantedEventIds.Remove(pid);
+
+            // The sale-town entry keeps the delivery marker needed.
+            ReleaseMarkers(pid);
+            _bountyTownByParty.Remove(pid);
+
+            BanditLog.Log(
+                "[Bounty] resolved " + pid +
+                ": " + (capturedByPlayer ? "captured" : "dead") +
+                ", reward=" + reward +
+                ", delivery town=" + townId);
+
+            if (capturedByPlayer)
+            {
+                capturedNames.Add(
+                    leader.Name != null
+                        ? leader.Name.ToString()
+                        : "The bandit leader");
+            }
+            else
             {
                 InformationManager.DisplayMessage(new InformationMessage(
-                    reliefLine, Color.FromUint(0xFF66CC66)));
+                    "The wanted bandit leader is dead. Claim the bounty in " +
+                    town.Name + ".",
+                    Color.FromUint(0xFFD700FF)));
             }
-            BanditPlunder.AwardPendingBounty(bountyLocation);
         }
-        catch (System.Exception ex) { BanditLog.Log("[Bounty] OnMapEventEnded: " + ex); }
+
+        // Wanted parties recorded at the start but not processed as losers.
+        if (_wantedInEvent.TryGetValue(mapEvent, out HashSet<string> recorded))
+        {
+            foreach (string id in recorded.ToList())
+            {
+                if (processed.Contains(id) || !_partyBounties.ContainsKey(id))
+                    continue;
+
+                CancelBounty(id, BountyEnd.Escaped);
+            }
+        }
+
+        if (capturedNames.Count > 0)
+        {
+            CapturedPopupScreen.Show(
+                BBText.S("bb_captured_title", "Bandit Leader Captured"),
+                BBText.S(
+                    "bb_captured_flavor",
+                    "{HERO} is now your prisoner. Hand him over in the assigned town to claim the bounty.",
+                    ("HERO", string.Join(", ", capturedNames))),
+                null);
+        }
     }
 
-    // القرى والمدن فقط (القلاع ما فيها أعيان)
-    private static Settlement FindNearestNotableSettlement(MobileParty party)
-    {
-        try
-        {
-            if (party == null) return null;
-            Settlement nearest = null;
-            float best = float.MaxValue;
-            foreach (var s in Settlement.All)
-            {
-                if (s == null) continue;
-                if (!s.IsTown && !s.IsVillage) continue;
-                float d = s.Position.DistanceSquared(party.Position);
-                if (d < best) { best = d; nearest = s; }
-            }
-            return nearest;
-        }
-        catch { return null; }
-    }
+
 
     private static string ApplyRelief(Settlement settlement, int troops)
     {
@@ -649,31 +1007,31 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         return changed;
     }
 
-    // يضمن أن قائد الحزب المطلوب أسير عند اللاعب. يرجع null إذا مات أو تعذر أسره.
-    private Hero TryCaptureWantedLeader(string partyId)
+    // حالة قائد الحزب المطلوب بعد المعركة (بدون أي أسر إجباري)
+    private enum LeaderOutcome { Captured, Dead, Escaped }
+
+    private LeaderOutcome GetLeaderOutcome(string partyId, out Hero hero)
     {
+        hero = null;
         try
         {
             string heroId;
-            if (!_wantedLeaderByParty.TryGetValue(partyId, out heroId)) return null;
+            if (!_wantedLeaderByParty.TryGetValue(partyId, out heroId))
+                return LeaderOutcome.Dead;
 
-            Hero hero = Hero.AllAliveHeroes.FirstOrDefault(h => h != null && h.StringId == heroId);
-            if (hero == null || !hero.IsAlive) return null;
+            hero = Hero.AllAliveHeroes.FirstOrDefault(h => h != null && h.StringId == heroId);
+            if (hero == null || !hero.IsAlive)
+                return LeaderOutcome.Dead;            // مات: الجائزة تندفع مباشرة
 
-            if (hero.IsPrisoner)
-            {
-                if (hero.PartyBelongedToAsPrisoner == PartyBase.MainParty) return hero;
-                TransferPrisonerAction.Apply(hero.CharacterObject, hero.PartyBelongedToAsPrisoner, PartyBase.MainParty);
-                return hero.PartyBelongedToAsPrisoner == PartyBase.MainParty ? hero : null;
-            }
+            if (hero.IsPrisoner && hero.PartyBelongedToAsPrisoner == PartyBase.MainParty)
+                return LeaderOutcome.Captured;        // أسرته بنفسك
 
-            TakePrisonerAction.Apply(PartyBase.MainParty, hero);
-            return (hero.IsPrisoner && hero.PartyBelongedToAsPrisoner == PartyBase.MainParty) ? hero : null;
+            return LeaderOutcome.Escaped;             // حي وليس أسيرك: هرب (أو أسره غيرك)
         }
         catch (System.Exception e)
         {
-            BanditLog.Log("[Bounty] capture failed: " + e.Message);
-            return null;
+            BanditLog.Log("[Bounty] outcome check failed: " + e);
+            return LeaderOutcome.Dead;
         }
     }
 
@@ -699,6 +1057,22 @@ public class BanditBountyBehavior : CampaignBehaviorBase
 
     private void OnSessionLaunched(CampaignGameStarter starter)
     {
+        // استرجاع علامات أقرب النقاط من الحفظ
+        try
+        {
+            if (_loadedTrackedIds != null)
+            {
+                foreach (var kv in _loadedTrackedIds)
+                {
+                    var st = TaleWorlds.ObjectSystem.MBObjectManager.Instance.GetObject<Settlement>(kv.Value);
+                    if (st != null && !_bountyTrackedSettlements.ContainsKey(kv.Key))
+                        _bountyTrackedSettlements[kv.Key] = st;
+                }
+                _loadedTrackedIds.Clear();
+            }
+        }
+        catch (System.Exception ex) { BanditLog.Log("[Bounty] restore tracked failed: " + ex.Message); }
+
         foreach (string menuId in SellMenus)
         {
             string id = menuId;
@@ -720,7 +1094,81 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                     GameMenu.SwitchToMenu(id);
                 },
                 false, 3);
+
+            starter.AddGameMenuOption(id, "bb_claim_dead",
+                "Claim the bounty for the slain bandit leader ({BB_GOLD}{GOLD_ICON})",
+                args =>
+                {
+                    if (!(BetterBanditsSettings.Instance?.EnableBountySystem ?? false)) return false;
+                    string key = FindClaimableDeadKey();
+                    if (key == null) return false;
+                    args.optionLeaveType = GameMenuOption.LeaveType.Submenu;
+                    MBTextManager.SetTextVariable("BB_GOLD", _saleGold[key]);
+                    return true;
+                },
+                args =>
+                {
+                    ClaimDeadBounty(FindClaimableDeadKey());
+                    GameMenu.SwitchToMenu(id);
+                },
+                false, 4);
         }
+    }
+
+    private string FindClaimableDeadKey()
+    {
+        Settlement here = Settlement.CurrentSettlement;
+        if (here == null) return null;
+
+        foreach (var key in _saleGold.Keys)
+        {
+            if (!key.StartsWith("dead_")) continue;
+            string tid;
+            if (_saleTownByHero.TryGetValue(key, out tid) && tid == here.StringId) return key;
+        }
+        return null;
+    }
+
+    private void ClaimDeadBounty(string key)
+    {
+        if (key == null) return;
+        try
+        {
+            int gold;
+            if (!_saleGold.TryGetValue(key, out gold)) return;
+
+            var items = new List<ItemObject>();
+            string csv;
+            if (_saleItems.TryGetValue(key, out csv) && !string.IsNullOrEmpty(csv))
+                foreach (string itemId in csv.Split(','))
+                {
+                    ItemObject it = Game.Current.ObjectManager.GetObject<ItemObject>(itemId);
+                    if (it != null) items.Add(it);
+                }
+
+            int reliefTroops;
+            _saleRelief.TryGetValue(key, out reliefTroops);
+
+            _saleGold.Remove(key);
+            _saleItems.Remove(key);
+            _saleRelief.Remove(key);
+            _saleTownByHero.Remove(key);
+
+            Settlement here = Settlement.CurrentSettlement;
+            var vtm = Campaign.Current.VisualTrackerManager;
+            if (here != null && !IsSettlementNeeded(here, null) && vtm.CheckTracked(here))
+                vtm.RemoveTrackedObject(here);
+
+            BanditPlunder.QueueBountyReward(gold, null);
+            if (items.Count > 0) BanditPlunder.QueueBountyReward(0, items);
+            BanditPlunder.AwardPendingBounty(here != null ? here.Name.ToString() : null, true);
+
+            string reliefLine = ApplyRelief(here, reliefTroops);
+            if (reliefLine != null)
+                InformationManager.DisplayMessage(new InformationMessage(
+                    reliefLine, Color.FromUint(0xFF66CC66)));
+        }
+        catch (System.Exception e) { BanditLog.Log("[Bounty] claim failed: " + e); }
     }
 
     private void SellWantedPrisoner(Hero hero)
@@ -741,8 +1189,12 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                     if (it != null) items.Add(it);
                 }
 
+            int reliefTroops;
+            _saleRelief.TryGetValue(hid, out reliefTroops);
+
             _saleGold.Remove(hid);
             _saleItems.Remove(hid);
+            _saleRelief.Remove(hid);
 
             Settlement soldIn = Settlement.CurrentSettlement;
             if (_saleTownByHero.TryGetValue(hid, out string soldTownId))
@@ -760,8 +1212,23 @@ public class BanditBountyBehavior : CampaignBehaviorBase
             BanditPlunder.AwardPendingBounty(Settlement.CurrentSettlement != null
                 ? Settlement.CurrentSettlement.Name.ToString() : null, true);
 
-            if (hero.IsPrisoner) EndCaptivityAction.ApplyByEscape(hero, null);
+            // العلاقة مع أعيان المدينة وقراها التابعة (عند التسليم فقط)
+            string reliefLine = ApplyRelief(soldIn, reliefTroops);
+            if (reliefLine != null)
+                InformationManager.DisplayMessage(new InformationMessage(
+                    reliefLine, Color.FromUint(0xFF66CC66)));
+
+            // بدون ApplyByEscape حتى لا تظهر رسالة "هرب"
             if (hero.IsAlive) KillCharacterAction.ApplyByRemove(hero, false);
+
+            // إن بقي في قائمة الأسرى، نزيله منها مباشرة
+            try
+            {
+                var prison = MobileParty.MainParty.PrisonRoster;
+                if (prison.Contains(hero.CharacterObject))
+                    prison.AddToCounts(hero.CharacterObject, -1, true);
+            }
+            catch (System.Exception ex) { BanditLog.Log("[Bounty] roster cleanup: " + ex.Message); }
         }
         catch (System.Exception e)
         {
