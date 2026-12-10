@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Polski" />
+  </tags>
+  <strings>
+
+    <!-- ===== Release popup (BanditReleasePopup) ===== -->
+    <string id="bb_rel_title" text="NOWE ŻYCIE" />
+    <string id="bb_rel_sub" text="Zainspirowany twoją odwagą i umiejętnościami, postanowił zmienić swoje życie." />
+    <string id="bb_rel_crime_1" text="Odłożył miecz i sztandar." />
+    <string id="bb_rel_crime_2" text="Mówi, że droga nie nauczyła go niczego, co chciałby zachować." />
+    <string id="bb_rel_crime_3" text="Przysięga, że tym razem będzie zarabiał uczciwie." />
+    <string id="bb_rel_crime_4" text="Ktoś mu powiedział, że kufel płaci lepiej niż łuk." />
+    <string id="bb_rel_hint" text="Teraz siedzi w karczmie w {TOWN}, czekając na kogoś do obsłużenia." />
+    <string id="bb_rel_sign" text="KARCZMA W {TOWN}" />
+    <string id="bb_rel_button" text="Powodzenia" />
+    <string id="bb_msg_captured" text="{NAME} został pojmany i jest teraz wśród twoich jeńców." />
+
+    <!-- ===== Wanted popup / bounty (WantedPopupVM, BanditBountyBehavior) ===== -->
+    <string id="bb_wanted_sign" text="NAJBARDZIEJ POSZUKIWANY" />
+    <string id="bb_sign_number" text="Nr {NUM}" />
+    <string id="bb_wanted_button" text="Rozumiem" />
+    <string id="bb_wanted_tag" text="[POSZUKIWANY]" />
+    <string id="bb_party_title" text="Poszukiwana banda bandytów" />
+    <string id="bb_party_flavor" text="{PARTY} stała się zbyt niebezpieczna, by ją ignorować, i wyznaczono za nią nagrodę." />
+    <string id="bb_party_location" text="Ostatnio widziani w pobliżu {TOWN}" />
+    <string id="bb_msg_relief" text="Mieszkańcy {TOWN} są wdzięczni, że powstrzymałeś poszukiwanego bandytę (+{GAIN} do relacji)." />
+
+    <!-- ===== Plunder of War (PlunderPopupVM, PlunderOfWar) ===== -->
+    <string id="bb_plunder_more_one" text="Jeszcze 1 przedmiot" />
+    <string id="bb_plunder_more_many" text="Kolejne przedmioty: {COUNT}" />
+    <string id="bb_plunder_more_hint" text="Sprawdź ekwipunek, by zobaczyć cały łup" />
+    <string id="bb_plunder_wargear" text="Sprzęt wojenny" />
+    <string id="bb_flavor_crushing" text="Druzgocące zwycięstwo nad przerażającą hordą." />
+    <string id="bb_flavor_hard" text="Ciężko wywalczone zwycięstwo nad prawdziwym zagrożeniem." />
+    <string id="bb_flavor_clean" text="Czyste zwycięstwo nad banitami." />
+    <string id="bb_flavor_brief" text="Krótka potyczka, szybko rozstrzygnięta." />
+
+    <!-- ===== General ===== -->
+    <string id="bb_msg_difficulty" text="[BetterBandits] Poziom trudności: {DIFF}" />
+    <string id="bb_diff_default" text="Domyślny" />
+    <string id="bb_diff_easy" text="Łatwy" />
+    <string id="bb_diff_medium" text="Średni" />
+    <string id="bb_diff_hard" text="Trudny" />
+
+
+    <string id="bb_set_title" text="Better Bandits Plus" />
+    <string id="bb_msg_bounty" text="Otrzymano nagrodę: +{GOLD} denarów." />
+    <string id="bb_party_name" text="Banda {LEADER}" />
+    <!-- Groups -->
+    <string id="bb_grp_general" text="Ogólne" />
+    <string id="bb_grp_popups" text="Ogólne" />
+    <string id="bb_grp_combat" text="Walka i ekwipunek" />
+    <string id="bb_grp_limits" text="Limity band bandytów" />
+    <string id="bb_grp_bounty" text="System nagród" />
+    <string id="bb_grp_boosts" text="Bonusy gracza" />
+    <string id="bb_grp_plunder" text="Łup wojenny" />
+    <string id="bb_grp_power" text="Siła bandytów" />
+    <!-- General -->
+    <string id="bb_opt_modenabled" text="Włącz Better Bandits Plus" />
+    <string id="bb_opt_modenabled_h" text="Główny przełącznik. Wyłącz, aby wyłączyć wszystkie efekty moda bez anulowania subskrypcji." />
+    <string id="bb_opt_difficulty" text="Poziom trudności bandytów" />
+    <string id="bb_opt_difficulty_h" text="Zmienia poziom trudności bandytów. Wymaga ponownego uruchomienia." />
+    <string id="bb_opt_debuglog" text="Włącz logowanie debugowania" />
+    <string id="bb_opt_debuglog_h" text="Zapisuje plik betterbandits.log w folderze Logs moda (Modules\BetterBanditsPlus\Logs) do rozwiązywania problemów. Domyślnie wyłączone." />
+    <string id="bb_opt_ambushers" text="Włącz bandytów z zasadzki" />
+    <string id="bb_opt_ambushers_h" text="Pozwala na oddziały zasadzkowe i grupy w kryjówkach. Wyłączenie usuwa z kampanii istniejące bandy i oddziały zasadzkowe. Pozostają w encyklopedii." />
+    <string id="bb_opt_popups" text="Włącz okna wyskakujące" />
+    <string id="bb_opt_popups_h" text="Włączone: pokazuje okna wyskakujące. Wyłączone: zamiast tego pokazuje kolorową wiadomość w dzienniku wiadomości." />
+    <!-- Combat & Equipment -->
+    <string id="bb_opt_skillmult" text="Mnożnik umiejętności bandytów" />
+    <string id="bb_opt_skillmult_h" text="Zwiększa umiejętności bandytów." />
+    <string id="bb_opt_tiermult" text="Mnożnik poziomu bandytów" />
+    <string id="bb_opt_tiermult_h" text="Mnoży poziom oddziałów bandytów. 1 = domyślnie, 2 = podwaja poziom (T1→T2, T2→T4), 3 = potraja. Maksymalnie poziom 6." />
+    <string id="bb_opt_speedmult" text="Mnożnik prędkości bandytów" />
+    <string id="bb_opt_speedmult_h" text="Mnoży prędkość band bandytów na mapie (np. 1,5 = o 50% szybciej, 0,5 = połowa prędkości). Domyślnie 1,0." />
+    <string id="bb_opt_equiprand" text="Włącz losowy ekwipunek bandytów" />
+    <string id="bb_opt_equiprand_h" text="Losuje ekwipunek bandytów zależnie od poziomu trudności. Wyłącz, aby zachować oryginalny ekwipunek." />
+    <!-- Bandit Party Limits -->
+    <string id="bb_opt_partycap" text="Włącz limit band bandytów" />
+    <string id="bb_opt_partycap_h" text="Włącza lub wyłącza poniższe limity band. Gdy wyłączone, mod nigdy nie usuwa band bandytów." />
+    <string id="bb_opt_maxlooters" text="Maks. band szabrowników" />
+    <string id="bb_opt_maxlooters_h" text="Osobny limit dla band szabrowników. 0 = usuń wszystkich szabrowników. W oryginale ok. 100." />
+    <string id="bb_opt_maxhideout" text="Maks. band bandytów na kryjówkę" />
+    <string id="bb_opt_maxhideout_h" text="Twardy limit aktywnych band bandytów należących do jednej kryjówki." />
+    <string id="bb_opt_maxglobal" text="Maks. band bandytów (globalnie)" />
+    <string id="bb_opt_maxglobal_h" text="Twardy limit aktywnych band bandytów na całym świecie." />
+    <string id="bb_opt_troopcap" text="Włącz limit żołnierzy w bandach bandytów" />
+    <string id="bb_opt_troopcap_h" text="Włącz, aby zarządzać minimalnym i maksymalnym rozmiarem band bandytów." />
+    <string id="bb_opt_capmin" text="Minimalna liczba żołnierzy w bandzie" />
+    <string id="bb_opt_capmin_h" text="Najmniejszy rozmiar, z jakim banda bandytów może się pojawić lub do jakiego może zostać zredukowana." />
+    <string id="bb_opt_capmax" text="Maksymalna liczba żołnierzy w bandzie" />
+    <string id="bb_opt_capmax_h" text="Bandy bandytów pojawiają się w losowym rozmiarze między minimum a maksimum. Bandy, które przekroczą maksimum, są redukowane." />
+    <!-- Bounty System -->
+    <string id="bb_opt_bounty" text="Włącz system nagród za bandytów" />
+    <string id="bb_opt_bounty_h" text="Niebezpieczne bandy bandytów są oznaczane jako poszukiwane i wypłacają nagrodę po pokonaniu." />
+    <string id="bb_opt_bountythreshold" text="Próg niebezpieczeństwa dla nagrody" />
+    <string id="bb_opt_bountythreshold_h" text="Jak niebezpieczna musi być banda bandytów (liczba żołnierzy × średni poziom), by została oznaczona jako poszukiwana. Bandy bossów są zawsze oznaczane, niezależnie od tej wartości." />
+    <!-- Player Boosts -->
+    <string id="bb_opt_companioncap" text="Włącz zwiększenie limitu towarzyszy" />
+    <string id="bb_opt_companioncap_h" text="Zwiększa maksymalną liczbę towarzyszy, których możesz mieć." />
+    <string id="bb_opt_companionbonus" text="Bonus do limitu towarzyszy" />
+    <string id="bb_opt_companionbonus_h" text="Ilu dodatkowych towarzyszy możesz zrekrutować (dodawane do podstawowego limitu)." />
+    <string id="bb_opt_clanparty" text="Włącz zwiększenie limitu oddziałów klanu gracza" />
+    <string id="bb_opt_clanparty_h" text="Zwiększa liczbę oddziałów, które może utworzyć twój klan." />
+    <string id="bb_opt_clanpartybonus" text="Bonus do limitu oddziałów klanu gracza" />
+    <string id="bb_opt_clanpartybonus_h" text="Ile dodatkowych oddziałów może wystawić twój klan ponad podstawowy limit." />
+    <!-- Plunder of War -->
+    <string id="bb_opt_plunder" text="Włącz łup wojenny" />
+    <string id="bb_opt_plunder_h" text="Przyznaje dodatkowe denary, pamiątki i sprzęt po wygranych bitwach z bandytami." />
+    <string id="bb_opt_coinmult" text="Mnożnik monet z łupu" />
+    <string id="bb_opt_coinmult_h" text="Mnoży dodatkowe denary zdobywane od pokonanych bandytów." />
+    <string id="bb_opt_plundernotif" text="Pokaż powiadomienie o łupie" />
+    <string id="bb_opt_plundernotif_h" text="Pokazuje okno z podsumowaniem łupu po wygranej bitwie z bandytami." />
+    <!-- Bandit Power -->
+    <string id="bb_opt_power" text="Włącz siłę bandytów" />
+    <string id="bb_opt_power_h" text="Bandy bandytów i szabrowników stają się silniejsze w trakcie kampanii zamiast pozostawać niezmienne i używają sprytniejszej taktyki bitewnej." />
+    <string id="bb_opt_powerramp" text="Narastanie siły (lata)" />
+    <string id="bb_opt_powerramp_h" text="Lata w grze potrzebne, by współczynnik siły bandytów wzrósł od 0 do pełnej siły." />
+    <string id="bb_opt_powermax" text="Maks. rozmiar bandy (siła bandytów)" />
+    <string id="bb_opt_powermax_h" text="Pułap, do którego może urosnąć banda bandytów wraz ze wzrostem ich siły." />
+
+    <string id="bb_menu_handover" text="Wydaj pojmanych przywódców bandytów za nagrodę" />
+    <string id="bb_msg_bounty_received" text="Odebrano nagrodę za przywódców bandytów (liczba: {COUNT}): +{GOLD} denarów." />
+    <string id="bb_msg_leader_prisoner" text="Przywódca bandytów {NAME} został wzięty do niewoli." />
+    <string id="bb_msg_wanderer" text="Przywódca bandytów {NAME} został wędrowcem i teraz czeka w karczmie w {TOWN}." />
+    <string id="bb_party_of" text="Banda {LEADER}" />
+
+    <string id="bb_title_plunder" text="Łup wojenny" />
+    <string id="bb_flavor_bounty_near" text="Poszukiwaną bandę dopadnięto w pobliżu {LOCATION}." />
+    <string id="bb_flavor_bounty_done" text="Z poszukiwaną bandą rozprawiono się." />
+    <string id="bb_war_gear" text="Sprzęt wojenny" />
+
+    <string id="bb_cat_bounty" text="NAGRODA" />
+    <string id="bb_cat_weapons" text="BROŃ" />
+    <string id="bb_cat_ammo" text="AMUNICJA" />
+    <string id="bb_cat_armour" text="ZBROJE" />
+    <string id="bb_cat_mounts" text="WIERZCHOWCE" />
+    <string id="bb_cat_other" text="INNE" />
+
+    <string id="bb_gold_plus" text="+{GOLD} denarów" />
+    <string id="bb_total" text="Łup łącznie:  {GOLD} denarów" />
+    <string id="bb_and_item" text="i {COUNT} przedmiot" />
+    <string id="bb_and_items" text="i przedmiotów: {COUNT}" />
+    <string id="bb_coin" text="MONETY" />
+    <string id="bb_coin_line" text="+{GOLD} denarów z ich sakiewek" />
+    <string id="bb_claim" text="Odbierz" />
+
+    <string id="bb_tier" text="Poziom {N}" />
+    <string id="bb_worth" text="wart {VALUE} denarów" />
+
+    <string id="bb_type_1h" text="Broń jednoręczna" />
+    <string id="bb_type_2h" text="Broń dwuręczna" />
+    <string id="bb_type_polearm" text="Broń drzewcowa" />
+    <string id="bb_type_bow" text="Łuk" />
+    <string id="bb_type_crossbow" text="Kusza" />
+    <string id="bb_type_thrown" text="Broń miotana" />
+    <string id="bb_type_arrows" text="Strzały" />
+    <string id="bb_type_bolts" text="Bełty" />
+    <string id="bb_type_shield" text="Tarcza" />
+    <string id="bb_type_helmet" text="Hełm" />
+    <string id="bb_type_body" text="Zbroja na tułów" />
+    <string id="bb_type_boots" text="Buty" />
+    <string id="bb_type_gloves" text="Rękawice" />
+    <string id="bb_type_cape" text="Płaszcz" />
+    <string id="bb_type_mount" text="Wierzchowiec" />
+    <string id="bb_type_harness" text="Zbroja dla konia" />
+
+    <string id="bb_wanted_party_name" text="Banda {LEADER}" />
+    <string id="bb_party_location_both" text="Ostatnio widziani w pobliżu {NEAR}. Odbierz nagrodę w mieście {TOWN}." />
+    <string id="bb_party_location_town" text="Ostatnio widziani w pobliżu {TOWN}. Odbierz tam nagrodę." />
+    <string id="bb_captured_title" text="Przywódca bandytów pojmany" />
+    <string id="bb_captured_flavor" text="{HERO} jest teraz twoim jeńcem. Wydaj go w wyznaczonym mieście, aby odebrać nagrodę." />
+    <string id="bb_captured_button" text="Rozumiem" />
+    <string id="bb_sell_wanted" text="Wydaj {BB_HERO} za nagrodę ({BB_GOLD}{GOLD_ICON})" />
+    <!-- ===== Existing bounty and plunder keys ===== -->
+    <string id="bb_msg_relief_villages" text="Podległe jej wioski również są wdzięczne (+1 do relacji)." />
+    <string id="bb_flavor_bounty_sold" text="Nagrodę za pojmanego przywódcę bandytów wypłacono w: {LOCATION}." />
+    <!-- ===== Public execution ===== -->
+    <string id="bb_exec_ground" text="Plac egzekucji publicznych" />
+    <string id="bb_exec_title" text="Publiczna egzekucja" />
+    <string id="bb_exec_picker_hint" text="Stracić {HERO} na oczach mieszkańców." />
+    <string id="bb_exec_picker_description" text="Wybierz przywódcę bandytów, który zostanie stracony na oczach mieszkańców." />
+    <string id="bb_exec_execute" text="Stracić" />
+    <string id="bb_exec_cancel" text="Anuluj" />
+    <string id="bb_exec_continue" text="Dalej" />
+    <string id="bb_exec_scene_failed" text="Nie udało się otworzyć sceny egzekucji." />
+    <string id="bb_exec_notification" text="Publiczna egzekucja: {REPORT}" />
+    <string id="bb_exec_influence_reward" text="+{INFLUENCE} wpływów" />
+    <string id="bb_exec_no_clan" text="Wpływy nie zostały przyznane, ponieważ nie masz klanu." />
+    <string id="bb_exec_report" text="{HERO} został stracony na oczach mieszkańców.&#10;&#10;Nagrody:&#10;+{RENOWN} sławy&#10;{INFLUENCE}" />
+    <!-- ===== Bounty cancellation and delivery ===== -->
+    <string id="bb_bounty_escaped_named" text="{LEADER} uciekł. Nagroda została anulowana." />
+    <string id="bb_bounty_escaped" text="Poszukiwany przywódca bandytów uciekł. Nagroda została anulowana." />
+    <string id="bb_bounty_defeated_named" text="Banda {LEADER} cię pokonała. Nagroda została anulowana." />
+    <string id="bb_bounty_defeated" text="Poszukiwani bandyci cię pokonali. Nagroda została anulowana." />
+    <string id="bb_bounty_unresolved" text="Nie udało się rozliczyć nagrody, ponieważ przywódca lub miasto odbioru były niedostępne." />
+    <string id="bb_bounty_destroyed_named" text="Poszukiwana banda {LEADER} została zniszczona. Nagroda została anulowana." />
+    <string id="bb_bounty_destroyed" text="Poszukiwana banda bandytów została zniszczona. Nagroda została anulowana." />
+    <string id="bb_bounty_prisoner_died" text="Poszukiwany przywódca bandytów nie żyje. Nadal możesz odebrać nagrodę w wyznaczonym mieście." />
+    <string id="bb_bounty_dead_claim_town" text="Poszukiwany przywódca bandytów nie żyje. Odbierz nagrodę w: {TOWN}." />
+    <string id="bb_bounty_leader_fallback" text="Przywódca bandytów" />
+    <string id="bb_claim_dead_text" text="Odbierz nagrodę za zabitego przywódcę bandytów ({BB_GOLD}{GOLD_ICON})" />
+
+    <!-- ===== Added: strings present in English but missing in this language ===== -->
+    <string id="bb_prisoner_start" text="Czego ode mnie chcesz? Już odebrałeś mi wolność." />
+    <string id="bb_prisoner_intro" text="Czego ode mnie chcesz? Już odebrałeś mi wolność." />
+    <string id="bb_prisoner_ask_band" text="Dla kogo pracowaliście ty i twoja banda?" />
+    <string id="bb_prisoner_band_answer" text="Żaden pan nam nie płacił. Szliśmy za pieniędzmi i odpowiadaliśmy tylko przed sobą." />
+    <string id="bb_prisoner_ask_future" text="Co teraz zrobisz?" />
+    <string id="bb_prisoner_future_answer" text="Na razie? Poczekam i zobaczę, co zdecydujesz zrobić ze mną." />
+    <string id="bb_prisoner_release" text="Jesteś wolny. Zostaw to życie za sobą." />
+    <string id="bb_prisoner_leave" text="To wszystko. Z powrotem do więźniów." />
+    <string id="bb_persuade_recruit_normal" text="Mógłbyś zostawić to życie za sobą i jechać ze mną." />
+    <string id="bb_persuade_recruit_wanted" text="Dołącz do mnie. Zapłacę twoją nagrodę i pomogę ci zostawić zbrodnie za sobą." />
+    <string id="bb_persuasion_begin_unavailable" text="Nie możemy teraz o tym rozmawiać." />
+    <string id="bb_persuasion_begin_normal" text="Czemu miałbym ci ufać? Daj mi powód, żebym za tobą poszedł." />
+    <string id="bb_persuasion_begin_wanted" text="Na moją głowę wyznaczono nagrodę. Po co miałbyś brać na siebie to brzemię?" />
+    <string id="bb_persuasion_argument_1" text="Masz szansę zdobyć uczciwe imię." />
+    <string id="bb_persuasion_argument_2" text="Wiem, jak ludzie przetrwają na drogach. Twoje umiejętności nie muszą się zmarnować." />
+    <string id="bb_persuasion_argument_3" text="Stań ze mną, a zamiast wrogów będziesz mieć sojuszników." />
+    <string id="bb_persuasion_argument_4" text="Wiesz, dokąd prowadzi ta droga. Przyłączając się do mnie, więcej zyskasz." />
+    <string id="bb_persuasion_used" text="Ten argument został już użyty." />
+    <string id="bb_persuasion_give_up" text="Nie mam już nic więcej do powiedzenia." />
+    <string id="bb_persuasion_give_up_answer" text="Więc to koniec." />
+    <string id="bb_persuasion_react_critical_success" text="Nie mam na to argumentów." />
+    <string id="bb_persuasion_react_success" text="Być może w tym, co mówisz, jest trochę prawdy." />
+    <string id="bb_persuasion_react_critical_failure" text="Nie. Usłyszałem dość." />
+    <string id="bb_persuasion_react_failure" text="Nie jestem przekonany." />
+    <string id="bb_persuasion_success" text="Dobrze. Zostawię to życie za sobą i pojadę z tobą." />
+    <string id="bb_persuasion_failed" text="Nie. Nie przekonałeś mnie." />
+    <string id="bb_persuasion_continue" text="Słucham. Co jeszcze masz do powiedzenia?" />
+    <string id="bb_recruit_slot_lost" text="Nie udało się zakończyć werbunku, ponieważ limit towarzyszy jest pełny." />
+    <string id="bb_recruit_technical_failure" text="Nie udało się zakończyć werbunku. Sprawdź log modyfikacji." />
+    <string id="bb_persuasion_model_unavailable" text="Perswazja bandytów jest niedostępna przy obecnym modelu perswazji." />
+    <string id="bb_prisoner_release_failed" text="Nie udało się uwolnić więźnia." />
+    <string id="bb_prisoner_release_success" text="Przywódca bandytów został uwolniony." />
+    <string id="bb_recruit_success" text="{NAME} dołączył do twojego oddziału." />
+    <string id="bb_recruit_wanted_success" text="{NAME} dołączył do twojego oddziału. Zapłać nagrodę w wyznaczonym mieście, aby oczyścić zarzuty." />
+    <string id="bb_pay_recruit_fine" text="Zapłać {BB_GOLD}{GOLD_ICON}, aby oczyścić nagrodę za {BB_HERO}" />
+    <string id="bb_recruit_fine_not_enough" text="Nie masz wystarczająco złota, by zapłacić tę nagrodę." />
+    <string id="bb_recruit_fine_paid" text="Nagroda za {NAME} została oczyszczona za {GOLD} denarów." />
+    <string id="bb_exec_party_report" text="{HERO} został stracony przez twój oddział.&#10;&#10;Nagrody:&#10;+{RENOWN} sławy&#10;{INFLUENCE}" />
+    <string id="bb_factor_speed" text="Modyfikator prędkości bandytów" />
+    <string id="bb_menu_sell" text="Sprzedaj schwytanego poszukiwanego bandytę za nagrodę" />
+    <string id="bb_cap_title" text="SCHWYTANO POSZUKIWANEGO BANDYTĘ" />
+    <string id="bb_cap_text" text="{NAME} znajduje się teraz wśród twoich więźniów." />
+    <string id="bb_cap_location" text="Sprzedaj go w dowolnej karczmie za nagrodę." />
+    <string id="bb_exec_party_invalid" text="Tego więźnia nie można stracić za pomocą tej opcji." />
+    <string id="bb_exec_party_title" text="Stracenie przywódcy bandytów" />
+    <string id="bb_exec_party_confirm" text="Stracić {HERO} za pomocą swojego oddziału?" />
+    <string id="bb_exec_confirmation_failed" text="Nie udało się otworzyć potwierdzenia egzekucji." />
+    <string id="bb_exec_start_failed" text="Nie udało się rozpocząć egzekucji." />
+  </strings>
+</base>

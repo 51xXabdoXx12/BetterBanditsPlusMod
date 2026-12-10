@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="繁體中文" />
+  </tags>
+  <strings>
+
+    <!-- ===== Release popup (BanditReleasePopup) ===== -->
+    <string id="bb_rel_title" text="嶄新的人生" />
+    <string id="bb_rel_sub" text="受到你的勇氣與技藝感召，他決定改過自新。" />
+    <string id="bb_rel_crime_1" text="他放下了刀劍與旗幟。" />
+    <string id="bb_rel_crime_2" text="他說這條路沒有教會他任何值得留下的東西。" />
+    <string id="bb_rel_crime_3" text="他發誓這次要靠正當的錢過活。" />
+    <string id="bb_rel_crime_4" text="有人告訴他，酒杯比弓賺得更多。" />
+    <string id="bb_rel_hint" text="他現在坐在{TOWN}的酒館裡，等著為客人端酒。" />
+    <string id="bb_rel_sign" text="{TOWN}的酒館" />
+    <string id="bb_rel_button" text="祝你好運" />
+    <string id="bb_msg_captured" text="{NAME}已被俘，現在關在你的俘虜名單中。" />
+
+    <!-- ===== Wanted popup / bounty (WantedPopupVM, BanditBountyBehavior) ===== -->
+    <string id="bb_wanted_sign" text="頭號通緝犯" />
+    <string id="bb_sign_number" text="第{NUM}號" />
+    <string id="bb_wanted_button" text="明白了" />
+    <string id="bb_wanted_tag" text="[通緝]" />
+    <string id="bb_party_title" text="懸賞盜匪隊伍" />
+    <string id="bb_party_flavor" text="{PARTY}已危險到不容忽視，現已被懸賞通緝。" />
+    <string id="bb_party_location" text="最後出現在{TOWN}附近" />
+    <string id="bb_msg_relief" text="{TOWN}的百姓感謝你制止了一名被通緝的盜匪（關係 +{GAIN}）。" />
+
+    <!-- ===== Plunder of War (PlunderPopupVM, PlunderOfWar) ===== -->
+    <string id="bb_plunder_more_one" text="另有1件物品" />
+    <string id="bb_plunder_more_many" text="另有{COUNT}件物品" />
+    <string id="bb_plunder_more_hint" text="請查看背包以獲取完整戰利品" />
+    <string id="bb_plunder_wargear" text="戰爭裝備" />
+    <string id="bb_flavor_crushing" text="一場對強大敵軍的壓倒性勝利。" />
+    <string id="bb_flavor_hard" text="一場對真正威脅的苦戰。" />
+    <string id="bb_flavor_clean" text="乾淨俐落地肅清了亡命之徒。" />
+    <string id="bb_flavor_brief" text="一場短暫的小規模衝突，很快平息。" />
+
+    <!-- ===== General ===== -->
+    <string id="bb_msg_difficulty" text="[BetterBandits] 難度：{DIFF}" />
+    <string id="bb_diff_default" text="預設" />
+    <string id="bb_diff_easy" text="簡單" />
+    <string id="bb_diff_medium" text="中等" />
+    <string id="bb_diff_hard" text="困難" />
+
+
+    <string id="bb_set_title" text="Better Bandits Plus" />
+    <string id="bb_msg_bounty" text="已獲得賞金：+{GOLD}第納爾。" />
+    <string id="bb_party_name" text="{LEADER}的團夥" />
+    <!-- Groups -->
+    <string id="bb_grp_general" text="一般" />
+    <string id="bb_grp_popups" text="一般" />
+    <string id="bb_grp_combat" text="戰鬥與裝備" />
+    <string id="bb_grp_limits" text="盜匪隊伍上限" />
+    <string id="bb_grp_bounty" text="懸賞系統" />
+    <string id="bb_grp_boosts" text="玩家加成" />
+    <string id="bb_grp_plunder" text="戰爭掠奪" />
+    <string id="bb_grp_power" text="盜匪實力" />
+    <!-- General -->
+    <string id="bb_opt_modenabled" text="啟用 Better Bandits Plus" />
+    <string id="bb_opt_modenabled_h" text="總開關。停用後可關閉本模組的所有效果而無需取消訂閱。" />
+    <string id="bb_opt_difficulty" text="盜匪難度" />
+    <string id="bb_opt_difficulty_h" text="更改盜匪難度。需要重新啟動才會生效。" />
+    <string id="bb_opt_debuglog" text="啟用除錯日誌" />
+    <string id="bb_opt_debuglog_h" text="在模組自己的 Logs 資料夾（Modules\BetterBanditsPlus\Logs）中寫入 betterbandits.log，用於排查問題。預設關閉。" />
+    <string id="bb_opt_ambushers" text="啟用伏擊盜匪" />
+    <string id="bb_opt_ambushers_h" text="允許伏擊者部隊及藏身處小隊。關閉後會從戰役中移除現有的伏擊者隊伍和部隊，但他們仍保留在百科中。" />
+    <string id="bb_opt_popups" text="啟用彈出視窗" />
+    <string id="bb_opt_popups_h" text="開啟：顯示彈出視窗。關閉：改為在訊息日誌中顯示彩色訊息。" />
+    <!-- Combat & Equipment -->
+    <string id="bb_opt_skillmult" text="盜匪技能倍率" />
+    <string id="bb_opt_skillmult_h" text="提高盜匪的技能。" />
+    <string id="bb_opt_tiermult" text="盜匪等級倍率" />
+    <string id="bb_opt_tiermult_h" text="盜匪部隊等級的倍率。1 = 預設，2 = 等級加倍（T1→T2，T2→T4），3 = 三倍。最高為6級。" />
+    <string id="bb_opt_speedmult" text="盜匪速度倍率" />
+    <string id="bb_opt_speedmult_h" text="盜匪隊伍在地圖上的移動速度倍率（例如 1.5 = 快50%，0.5 = 半速）。預設為 1.0。" />
+    <string id="bb_opt_equiprand" text="啟用隨機盜匪裝備" />
+    <string id="bb_opt_equiprand_h" text="依難度隨機分配盜匪裝備。停用則保持原版盜匪裝備。" />
+    <!-- Bandit Party Limits -->
+    <string id="bb_opt_partycap" text="啟用盜匪隊伍上限" />
+    <string id="bb_opt_partycap_h" text="開啟或關閉下方的隊伍數量限制。關閉時，本模組不會移除任何盜匪隊伍。" />
+    <string id="bb_opt_maxlooters" text="最大強盜（Looter）隊伍數" />
+    <string id="bb_opt_maxlooters_h" text="強盜隊伍的單獨上限。0 = 移除所有強盜。原版約為100。" />
+    <string id="bb_opt_maxhideout" text="每個藏身處的最大盜匪隊伍數" />
+    <string id="bb_opt_maxhideout_h" text="單一藏身處所屬活躍盜匪隊伍的硬性上限。" />
+    <string id="bb_opt_maxglobal" text="盜匪隊伍最大數量（全域）" />
+    <string id="bb_opt_maxglobal_h" text="全世界活躍盜匪隊伍的硬性上限。" />
+    <string id="bb_opt_troopcap" text="啟用盜匪隊伍兵力上限" />
+    <string id="bb_opt_troopcap_h" text="開啟後可管理盜匪隊伍的最小與最大規模。" />
+    <string id="bb_opt_capmin" text="隊伍最小兵力" />
+    <string id="bb_opt_capmin_h" text="盜匪隊伍出現時或被削減後的最小規模。" />
+    <string id="bb_opt_capmax" text="隊伍最大兵力" />
+    <string id="bb_opt_capmax_h" text="盜匪隊伍出現時的規模在最小值與最大值之間隨機。超過最大值的隊伍會被削減。" />
+    <!-- Bounty System -->
+    <string id="bb_opt_bounty" text="啟用盜匪懸賞系統" />
+    <string id="bb_opt_bounty_h" text="危險的盜匪隊伍會被標記為通緝，擊敗後可領取賞金。" />
+    <string id="bb_opt_bountythreshold" text="懸賞危險門檻" />
+    <string id="bb_opt_bountythreshold_h" text="盜匪隊伍（兵力 × 平均等級）達到多危險才會被標記為通緝。首領隊伍無論此值為何都會被標記。" />
+    <!-- Player Boosts -->
+    <string id="bb_opt_companioncap" text="啟用同伴上限提升" />
+    <string id="bb_opt_companioncap_h" text="提高你可擁有的同伴最大數量。" />
+    <string id="bb_opt_companionbonus" text="同伴上限加成" />
+    <string id="bb_opt_companionbonus_h" text="你可以額外招募的同伴數量（疊加在基礎上限之上）。" />
+    <string id="bb_opt_clanparty" text="啟用玩家家族隊伍上限提升" />
+    <string id="bb_opt_clanparty_h" text="增加你的家族可建立的隊伍數量。" />
+    <string id="bb_opt_clanpartybonus" text="玩家家族隊伍上限加成" />
+    <string id="bb_opt_clanpartybonus_h" text="在基礎上限之外，你的家族可額外派出的隊伍數量。" />
+    <!-- Plunder of War -->
+    <string id="bb_opt_plunder" text="啟用戰爭掠奪" />
+    <string id="bb_opt_plunder_h" text="擊敗盜匪後額外獎勵第納爾、紀念品與裝備。" />
+    <string id="bb_opt_coinmult" text="金幣掉落倍率" />
+    <string id="bb_opt_coinmult_h" text="額外獲得的盜匪第納爾獎勵倍率。" />
+    <string id="bb_opt_plundernotif" text="顯示掠奪通知" />
+    <string id="bb_opt_plundernotif_h" text="擊敗盜匪後彈出視窗彙整戰利品。" />
+    <!-- Bandit Power -->
+    <string id="bb_opt_power" text="啟用盜匪實力" />
+    <string id="bb_opt_power_h" text="盜匪與強盜隊伍會隨戰役推進而變強，而非一成不變，並使用更聰明的戰鬥戰術。" />
+    <string id="bb_opt_powerramp" text="實力成長期（年）" />
+    <string id="bb_opt_powerramp_h" text="盜匪實力係數從0成長到滿值所需的遊戲內年數。" />
+    <string id="bb_opt_powermax" text="盜匪實力最大隊伍規模" />
+    <string id="bb_opt_powermax_h" text="隨盜匪實力提升，盜匪隊伍可成長到的規模上限。" />
+
+    <string id="bb_menu_handover" text="交出被俘盜匪首領換取賞金" />
+    <string id="bb_msg_bounty_received" text="已為{COUNT}名盜匪首領領取賞金：+{GOLD}第納爾。" />
+    <string id="bb_msg_leader_prisoner" text="盜匪首領{NAME}被俘。" />
+    <string id="bb_msg_wanderer" text="盜匪首領{NAME}成了流浪者，現在在{TOWN}的酒館裡等候。" />
+    <string id="bb_party_of" text="{LEADER}的團夥" />
+
+    <string id="bb_title_plunder" text="戰爭掠奪" />
+    <string id="bb_flavor_bounty_near" text="通緝的隊伍在{LOCATION}附近被追上。" />
+    <string id="bb_flavor_bounty_done" text="通緝的隊伍已被解決。" />
+    <string id="bb_war_gear" text="戰爭裝備" />
+
+    <string id="bb_cat_bounty" text="賞金獎勵" />
+    <string id="bb_cat_weapons" text="武器" />
+    <string id="bb_cat_ammo" text="彈藥" />
+    <string id="bb_cat_armour" text="護甲" />
+    <string id="bb_cat_mounts" text="坐騎" />
+    <string id="bb_cat_other" text="其他" />
+
+    <string id="bb_gold_plus" text="+{GOLD}第納爾" />
+    <string id="bb_total" text="總戰利品：{GOLD}第納爾" />
+    <string id="bb_and_item" text="和{COUNT}件物品" />
+    <string id="bb_and_items" text="和{COUNT}件物品" />
+    <string id="bb_coin" text="金幣" />
+    <string id="bb_coin_line" text="從他們錢袋中搜得+{GOLD}第納爾" />
+    <string id="bb_claim" text="領取" />
+
+    <string id="bb_tier" text="{N}級" />
+    <string id="bb_worth" text="價值{VALUE}第納爾" />
+
+    <string id="bb_type_1h" text="單手武器" />
+    <string id="bb_type_2h" text="雙手武器" />
+    <string id="bb_type_polearm" text="長柄武器" />
+    <string id="bb_type_bow" text="弓" />
+    <string id="bb_type_crossbow" text="弩" />
+    <string id="bb_type_thrown" text="投擲武器" />
+    <string id="bb_type_arrows" text="箭" />
+    <string id="bb_type_bolts" text="弩箭" />
+    <string id="bb_type_shield" text="盾牌" />
+    <string id="bb_type_helmet" text="頭盔" />
+    <string id="bb_type_body" text="身體護甲" />
+    <string id="bb_type_boots" text="靴子" />
+    <string id="bb_type_gloves" text="手套" />
+    <string id="bb_type_cape" text="披風" />
+    <string id="bb_type_mount" text="坐騎" />
+    <string id="bb_type_harness" text="馬鎧" />
+
+    <string id="bb_wanted_party_name" text="{LEADER}的隊伍" />
+    <string id="bb_party_location_both" text="最後出現在{NEAR}附近。請到{TOWN}交付賞金。" />
+    <string id="bb_party_location_town" text="最後出現在{TOWN}附近。請在那裡交付賞金。" />
+    <string id="bb_captured_title" text="盜匪頭目被俘" />
+    <string id="bb_captured_flavor" text="{HERO}現在是你的俘虜。請將他交到指定城鎮領取賞金。" />
+    <string id="bb_captured_button" text="明白了" />
+    <string id="bb_sell_wanted" text="交出{BB_HERO}領取賞金（{BB_GOLD}{GOLD_ICON}）" />
+    <!-- ===== Existing bounty and plunder keys ===== -->
+    <string id="bb_msg_relief_villages" text="其下屬的村莊也對你心懷感激（關係 +1）。" />
+    <string id="bb_flavor_bounty_sold" text="被俘盜匪頭目的賞金已在{LOCATION}支付。" />
+    <!-- ===== Public execution ===== -->
+    <string id="bb_exec_ground" text="公開處決場" />
+    <string id="bb_exec_title" text="公開處決" />
+    <string id="bb_exec_picker_hint" text="在百姓面前處決{HERO}。" />
+    <string id="bb_exec_picker_description" text="選擇要在百姓面前處決的盜匪頭目。" />
+    <string id="bb_exec_execute" text="處決" />
+    <string id="bb_exec_cancel" text="取消" />
+    <string id="bb_exec_continue" text="繼續" />
+    <string id="bb_exec_scene_failed" text="無法開啟處決場景。" />
+    <string id="bb_exec_notification" text="公開處決：{REPORT}" />
+    <string id="bb_exec_influence_reward" text="+{INFLUENCE} 影響力" />
+    <string id="bb_exec_no_clan" text="由於你沒有家族，未獲得影響力。" />
+    <string id="bb_exec_report" text="{HERO}已在百姓面前被處決。&#10;&#10;獎勵：&#10;+{RENOWN} 聲望&#10;{INFLUENCE}" />
+    <!-- ===== Bounty cancellation and delivery ===== -->
+    <string id="bb_bounty_escaped_named" text="{LEADER}逃脫了。賞金已取消。" />
+    <string id="bb_bounty_escaped" text="被通緝的盜匪頭目逃脫了。賞金已取消。" />
+    <string id="bb_bounty_defeated_named" text="{LEADER}的隊伍擊敗了你。賞金已取消。" />
+    <string id="bb_bounty_defeated" text="被通緝的盜匪擊敗了你。賞金已取消。" />
+    <string id="bb_bounty_unresolved" text="由於頭目或交付城鎮已不可用，無法結算賞金。" />
+    <string id="bb_bounty_destroyed_named" text="{LEADER}的通緝隊伍已被消滅。賞金已取消。" />
+    <string id="bb_bounty_destroyed" text="一支被通緝的盜匪隊伍已被消滅。賞金已取消。" />
+    <string id="bb_bounty_prisoner_died" text="被通緝的盜匪頭目已死亡。你仍可前往指定城鎮領取賞金。" />
+    <string id="bb_bounty_dead_claim_town" text="被通緝的盜匪頭目已死。請前往{TOWN}領取賞金。" />
+    <string id="bb_bounty_leader_fallback" text="盜匪頭目" />
+    <string id="bb_claim_dead_text" text="領取被擊殺盜匪頭目的賞金（{BB_GOLD}{GOLD_ICON}）" />
+
+    <!-- ===== Added: strings present in English but missing in this language ===== -->
+    <string id="bb_prisoner_start" text="你還想要我怎樣？你已經奪走了我的自由。" />
+    <string id="bb_prisoner_intro" text="你還想要我怎樣？你已經奪走了我的自由。" />
+    <string id="bb_prisoner_ask_band" text="你和你的匪幫是為誰效力的？" />
+    <string id="bb_prisoner_band_answer" text="沒有領主付錢給我們。我們只追隨錢財，只對自己負責。" />
+    <string id="bb_prisoner_ask_future" text="你現在打算怎麼辦？" />
+    <string id="bb_prisoner_future_answer" text="暫時嗎？我會等著看你打算怎麼處置我。" />
+    <string id="bb_prisoner_release" text="你可以走了。把這種生活拋在身後吧。" />
+    <string id="bb_prisoner_leave" text="就這些。回到囚犯中去。" />
+    <string id="bb_persuade_recruit_normal" text="你可以拋開這種生活，和我一同策馬。" />
+    <string id="bb_persuade_recruit_wanted" text="加入我。我會替你支付賞金，幫你把罪行拋在身後。" />
+    <string id="bb_persuasion_begin_unavailable" text="我們現在無法談論這件事。" />
+    <string id="bb_persuasion_begin_normal" text="我憑什麼相信你？給我一個跟隨你的理由。" />
+    <string id="bb_persuasion_begin_wanted" text="我的人頭上有賞金。你為什麼要替我背負這份負擔？" />
+    <string id="bb_persuasion_argument_1" text="你有機會贏得一個誠實的名聲。" />
+    <string id="bb_persuasion_argument_2" text="我知道人們在路上是如何謀生的。你的本領不必就此荒廢。" />
+    <string id="bb_persuasion_argument_3" text="與我並肩，你將擁有盟友而非敵人。" />
+    <string id="bb_persuasion_argument_4" text="你清楚這條路的盡頭在哪裡。加入我，你能得到更多。" />
+    <string id="bb_persuasion_used" text="這個論點已經用過了。" />
+    <string id="bb_persuasion_give_up" text="我沒有什麼可說的了。" />
+    <string id="bb_persuasion_give_up_answer" text="那我們就到此為止。" />
+    <string id="bb_persuasion_react_critical_success" text="這點我無可爭辯。" />
+    <string id="bb_persuasion_react_success" text="或許你說的有幾分道理。" />
+    <string id="bb_persuasion_react_critical_failure" text="不。我已經聽夠了。" />
+    <string id="bb_persuasion_react_failure" text="我沒有被說服。" />
+    <string id="bb_persuasion_success" text="好吧。我會拋開那種生活，與你同行。" />
+    <string id="bb_persuasion_failed" text="不。你沒有說服我。" />
+    <string id="bb_persuasion_continue" text="我在聽。你還有什麼要說的？" />
+    <string id="bb_recruit_slot_lost" text="由於你的同伴名額已滿，無法完成招募。" />
+    <string id="bb_recruit_technical_failure" text="無法完成招募。請檢查模組日誌。" />
+    <string id="bb_persuasion_model_unavailable" text="當前的說服模型不支援盜匪說服功能。" />
+    <string id="bb_prisoner_release_failed" text="無法釋放該囚犯。" />
+    <string id="bb_prisoner_release_success" text="盜匪首領已被釋放。" />
+    <string id="bb_recruit_success" text="{NAME}加入了你的隊伍。" />
+    <string id="bb_recruit_wanted_success" text="{NAME}加入了你的隊伍。請在指定城鎮支付賞金以撤銷罪名。" />
+    <string id="bb_pay_recruit_fine" text="支付{BB_GOLD}{GOLD_ICON}以撤銷{BB_HERO}的賞金" />
+    <string id="bb_recruit_fine_not_enough" text="你的金幣不足以支付這筆賞金。" />
+    <string id="bb_recruit_fine_paid" text="已支付{GOLD}第納爾，撤銷了{NAME}的賞金。" />
+    <string id="bb_exec_party_report" text="{HERO}已被你的隊伍處決。&#10;&#10;獎勵：&#10;+{RENOWN}聲望&#10;{INFLUENCE}" />
+    <string id="bb_factor_speed" text="盜匪速度修正" />
+    <string id="bb_menu_sell" text="將被俘的通緝盜匪賣掉以領取賞金" />
+    <string id="bb_cap_title" text="通緝盜匪已被俘" />
+    <string id="bb_cap_text" text="{NAME}現已成為你的囚犯。" />
+    <string id="bb_cap_location" text="到任意酒館將他賣掉以領取賞金。" />
+    <string id="bb_exec_party_invalid" text="無法透過此選項處決該囚犯。" />
+    <string id="bb_exec_party_title" text="處決盜匪首領" />
+    <string id="bb_exec_party_confirm" text="由你的隊伍處決{HERO}？" />
+    <string id="bb_exec_confirmation_failed" text="無法開啟處決確認視窗。" />
+    <string id="bb_exec_start_failed" text="無法開始處決。" />
+  </strings>
+</base>

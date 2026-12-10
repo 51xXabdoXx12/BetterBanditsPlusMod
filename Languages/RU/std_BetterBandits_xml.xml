@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Русский" />
+  </tags>
+  <strings>
+
+    <!-- ===== Release popup (BanditReleasePopup) ===== -->
+    <string id="bb_rel_title" text="НОВАЯ ЖИЗНЬ" />
+    <string id="bb_rel_sub" text="Вдохновлённый вашей отвагой и мастерством, он решил изменить свою жизнь." />
+    <string id="bb_rel_crime_1" text="Он сложил оружие и знамя." />
+    <string id="bb_rel_crime_2" text="Говорит, что дорога не научила его ничему, что стоило бы сохранить." />
+    <string id="bb_rel_crime_3" text="Клянётся, что на этот раз будет зарабатывать честно." />
+    <string id="bb_rel_crime_4" text="Кто-то сказал ему, что кружка платит лучше, чем лук." />
+    <string id="bb_rel_hint" text="Теперь он сидит в таверне {TOWN} и ждёт, кого бы обслужить." />
+    <string id="bb_rel_sign" text="ТАВЕРНА {TOWN}" />
+    <string id="bb_rel_button" text="Удачи" />
+    <string id="bb_msg_captured" text="{NAME} захвачен и теперь находится среди ваших пленников." />
+
+    <!-- ===== Wanted popup / bounty (WantedPopupVM, BanditBountyBehavior) ===== -->
+    <string id="bb_wanted_sign" text="РАЗЫСКИВАЕТСЯ" />
+    <string id="bb_sign_number" text="№ {NUM}" />
+    <string id="bb_wanted_button" text="Понятно" />
+    <string id="bb_wanted_tag" text="[В РОЗЫСКЕ]" />
+    <string id="bb_party_title" text="Разыскиваемая банда" />
+    <string id="bb_party_flavor" text="{PARTY} стала слишком опасной, чтобы её игнорировать, и за её голову объявлена награда." />
+    <string id="bb_party_location" text="Последний раз замечены близ {TOWN}" />
+    <string id="bb_msg_relief" text="Жители {TOWN} благодарны вам за то, что вы остановили разыскиваемого бандита (+{GAIN} к отношениям)." />
+
+    <!-- ===== Plunder of War (PlunderPopupVM, PlunderOfWar) ===== -->
+    <string id="bb_plunder_more_one" text="Ещё 1 предмет" />
+    <string id="bb_plunder_more_many" text="Ещё предметов: {COUNT}" />
+    <string id="bb_plunder_more_hint" text="Полную добычу смотрите в инвентаре" />
+    <string id="bb_plunder_wargear" text="Боевое снаряжение" />
+    <string id="bb_flavor_crushing" text="Сокрушительная победа над грозным войском." />
+    <string id="bb_flavor_hard" text="Трудная победа над настоящей угрозой." />
+    <string id="bb_flavor_clean" text="Полный разгром разбойников." />
+    <string id="bb_flavor_brief" text="Короткая стычка, быстро улаженная." />
+
+    <!-- ===== General ===== -->
+    <string id="bb_msg_difficulty" text="[BetterBandits] Сложность: {DIFF}" />
+    <string id="bb_diff_default" text="По умолчанию" />
+    <string id="bb_diff_easy" text="Лёгкая" />
+    <string id="bb_diff_medium" text="Средняя" />
+    <string id="bb_diff_hard" text="Тяжёлая" />
+
+
+    <string id="bb_set_title" text="Better Bandits Plus" />
+    <string id="bb_msg_bounty" text="Награда получена: +{GOLD} динаров." />
+    <string id="bb_party_name" text="Отряд {LEADER}" />
+    <!-- Groups -->
+    <string id="bb_grp_general" text="Общие" />
+    <string id="bb_grp_popups" text="Общие" />
+    <string id="bb_grp_combat" text="Бой и снаряжение" />
+    <string id="bb_grp_limits" text="Лимиты банд" />
+    <string id="bb_grp_bounty" text="Система наград" />
+    <string id="bb_grp_boosts" text="Бонусы игрока" />
+    <string id="bb_grp_plunder" text="Военная добыча" />
+    <string id="bb_grp_power" text="Сила бандитов" />
+    <!-- General -->
+    <string id="bb_opt_modenabled" text="Включить Better Bandits Plus" />
+    <string id="bb_opt_modenabled_h" text="Главный переключатель. Отключите, чтобы выключить все эффекты мода без отписки." />
+    <string id="bb_opt_difficulty" text="Сложность бандитов" />
+    <string id="bb_opt_difficulty_h" text="Изменяет сложность бандитов. Для применения требуется перезапуск." />
+    <string id="bb_opt_debuglog" text="Включить отладочный журнал" />
+    <string id="bb_opt_debuglog_h" text="Записывает файл betterbandits.log в папку Logs самого мода (Modules\BetterBanditsPlus\Logs) для поиска неполадок. По умолчанию выключено." />
+    <string id="bb_opt_ambushers" text="Включить бандитов-засадников" />
+    <string id="bb_opt_ambushers_h" text="Разрешает отряды засадников и группы в логовах. Отключение удаляет из кампании существующие отряды и войска засадников. Они остаются в энциклопедии." />
+    <string id="bb_opt_popups" text="Включить всплывающие окна" />
+    <string id="bb_opt_popups_h" text="Вкл.: показывать всплывающие окна. Выкл.: вместо этого показывать цветное сообщение в журнале сообщений." />
+    <!-- Combat & Equipment -->
+    <string id="bb_opt_skillmult" text="Множитель навыков бандитов" />
+    <string id="bb_opt_skillmult_h" text="Повышает навыки бандитов." />
+    <string id="bb_opt_tiermult" text="Множитель уровня бандитов" />
+    <string id="bb_opt_tiermult_h" text="Умножает уровень бандитских войск. 1 = по умолчанию, 2 = удваивает уровень (T1→T2, T2→T4), 3 = утраивает. Максимум — 6-й уровень." />
+    <string id="bb_opt_speedmult" text="Множитель скорости бандитов" />
+    <string id="bb_opt_speedmult_h" text="Умножает скорость бандитских отрядов на карте (напр., 1,5 = на 50% быстрее, 0,5 = вдвое медленнее). По умолчанию 1,0." />
+    <string id="bb_opt_equiprand" text="Включить случайное снаряжение бандитов" />
+    <string id="bb_opt_equiprand_h" text="Случайно подбирает снаряжение бандитов в зависимости от сложности. Отключите, чтобы оставить оригинальное снаряжение." />
+    <!-- Bandit Party Limits -->
+    <string id="bb_opt_partycap" text="Включить лимит бандитских отрядов" />
+    <string id="bb_opt_partycap_h" text="Включает или выключает лимиты отрядов ниже. Если выключено, мод никогда не удаляет бандитские отряды." />
+    <string id="bb_opt_maxlooters" text="Макс. отрядов мародёров" />
+    <string id="bb_opt_maxlooters_h" text="Отдельный лимит для отрядов мародёров. 0 = удалить всех мародёров. В оригинале около 100." />
+    <string id="bb_opt_maxhideout" text="Макс. бандитских отрядов на логово" />
+    <string id="bb_opt_maxhideout_h" text="Жёсткий лимит активных бандитских отрядов, принадлежащих одному логову." />
+    <string id="bb_opt_maxglobal" text="Макс. бандитских отрядов (глобально)" />
+    <string id="bb_opt_maxglobal_h" text="Жёсткий лимит активных бандитских отрядов во всём мире." />
+    <string id="bb_opt_troopcap" text="Включить лимит воинов в бандитских отрядах" />
+    <string id="bb_opt_troopcap_h" text="Включите, чтобы управлять минимальным и максимальным размером бандитских отрядов." />
+    <string id="bb_opt_capmin" text="Мин. воинов в отряде" />
+    <string id="bb_opt_capmin_h" text="Наименьший размер, с которым бандитский отряд может появиться или до которого может быть сокращён." />
+    <string id="bb_opt_capmax" text="Макс. воинов в отряде" />
+    <string id="bb_opt_capmax_h" text="Бандитские отряды появляются случайного размера между минимумом и максимумом. Отряды, выросшие выше максимума, сокращаются." />
+    <!-- Bounty System -->
+    <string id="bb_opt_bounty" text="Включить систему наград за бандитов" />
+    <string id="bb_opt_bounty_h" text="Опасные бандитские отряды объявляются в розыск и выплачивают награду при поражении." />
+    <string id="bb_opt_bountythreshold" text="Порог опасности для награды" />
+    <string id="bb_opt_bountythreshold_h" text="Насколько опасным должен быть бандитский отряд (число воинов × средний уровень), чтобы быть объявленным в розыск. Отряды боссов объявляются всегда, независимо от этого значения." />
+    <!-- Player Boosts -->
+    <string id="bb_opt_companioncap" text="Включить увеличение лимита соратников" />
+    <string id="bb_opt_companioncap_h" text="Увеличивает максимальное число соратников, которых вы можете иметь." />
+    <string id="bb_opt_companionbonus" text="Бонус к лимиту соратников" />
+    <string id="bb_opt_companionbonus_h" text="Сколько дополнительных соратников можно нанять (добавляется к базовому лимиту)." />
+    <string id="bb_opt_clanparty" text="Включить увеличение лимита отрядов клана игрока" />
+    <string id="bb_opt_clanparty_h" text="Увеличивает число отрядов, которые может создать ваш клан." />
+    <string id="bb_opt_clanpartybonus" text="Бонус к лимиту отрядов клана игрока" />
+    <string id="bb_opt_clanpartybonus_h" text="Сколько дополнительных отрядов может выставить ваш клан сверх базового лимита." />
+    <!-- Plunder of War -->
+    <string id="bb_opt_plunder" text="Включить военную добычу" />
+    <string id="bb_opt_plunder_h" text="Выдаёт дополнительные динары, сувениры и снаряжение после побед над бандитами." />
+    <string id="bb_opt_coinmult" text="Множитель монет добычи" />
+    <string id="bb_opt_coinmult_h" text="Умножает дополнительные динары, получаемые с побеждённых бандитов." />
+    <string id="bb_opt_plundernotif" text="Показывать уведомление о добыче" />
+    <string id="bb_opt_plundernotif_h" text="Показывает окно с итогами добычи после победы над бандитами." />
+    <!-- Bandit Power -->
+    <string id="bb_opt_power" text="Включить силу бандитов" />
+    <string id="bb_opt_power_h" text="Бандитские отряды и отряды мародёров становятся сильнее по ходу кампании, а не остаются неизменными, и применяют более умную боевую тактику." />
+    <string id="bb_opt_powerramp" text="Нарастание силы (лет)" />
+    <string id="bb_opt_powerramp_h" text="Игровых лет, за которые коэффициент силы бандитов вырастает от 0 до полной силы." />
+    <string id="bb_opt_powermax" text="Макс. размер отряда (сила бандитов)" />
+    <string id="bb_opt_powermax_h" text="Потолок, до которого может вырасти бандитский отряд по мере роста силы бандитов." />
+
+    <string id="bb_menu_handover" text="Сдать пленённых главарей бандитов за награду" />
+    <string id="bb_msg_bounty_received" text="Получена награда за главарей бандитов (число: {COUNT}): +{GOLD} динаров." />
+    <string id="bb_msg_leader_prisoner" text="Главарь бандитов {NAME} взят в плен." />
+    <string id="bb_msg_wanderer" text="Главарь бандитов {NAME} стал странником и теперь ждёт в таверне {TOWN}." />
+    <string id="bb_party_of" text="Отряд {LEADER}" />
+
+    <string id="bb_title_plunder" text="Военная добыча" />
+    <string id="bb_flavor_bounty_near" text="Разыскиваемый отряд настигнут близ {LOCATION}." />
+    <string id="bb_flavor_bounty_done" text="С разыскиваемым отрядом покончено." />
+    <string id="bb_war_gear" text="Боевое снаряжение" />
+
+    <string id="bb_cat_bounty" text="НАГРАДА" />
+    <string id="bb_cat_weapons" text="ОРУЖИЕ" />
+    <string id="bb_cat_ammo" text="БОЕПРИПАСЫ" />
+    <string id="bb_cat_armour" text="БРОНЯ" />
+    <string id="bb_cat_mounts" text="ЕЗДОВЫЕ ЖИВОТНЫЕ" />
+    <string id="bb_cat_other" text="ПРОЧЕЕ" />
+
+    <string id="bb_gold_plus" text="+{GOLD} динаров" />
+    <string id="bb_total" text="Всего добычи:  {GOLD} динаров" />
+    <string id="bb_and_item" text="и {COUNT} предмет" />
+    <string id="bb_and_items" text="и предметов: {COUNT}" />
+    <string id="bb_coin" text="МОНЕТЫ" />
+    <string id="bb_coin_line" text="+{GOLD} динаров из их кошельков" />
+    <string id="bb_claim" text="Забрать" />
+
+    <string id="bb_tier" text="Уровень {N}" />
+    <string id="bb_worth" text="стоимостью {VALUE} динаров" />
+
+    <string id="bb_type_1h" text="Одноручное оружие" />
+    <string id="bb_type_2h" text="Двуручное оружие" />
+    <string id="bb_type_polearm" text="Древковое оружие" />
+    <string id="bb_type_bow" text="Лук" />
+    <string id="bb_type_crossbow" text="Арбалет" />
+    <string id="bb_type_thrown" text="Метательное оружие" />
+    <string id="bb_type_arrows" text="Стрелы" />
+    <string id="bb_type_bolts" text="Болты" />
+    <string id="bb_type_shield" text="Щит" />
+    <string id="bb_type_helmet" text="Шлем" />
+    <string id="bb_type_body" text="Нательная броня" />
+    <string id="bb_type_boots" text="Сапоги" />
+    <string id="bb_type_gloves" text="Перчатки" />
+    <string id="bb_type_cape" text="Плащ" />
+    <string id="bb_type_mount" text="Ездовое животное" />
+    <string id="bb_type_harness" text="Конская броня" />
+
+    <string id="bb_wanted_party_name" text="Банда {LEADER}" />
+    <string id="bb_party_location_both" text="Последний раз замечены близ {NEAR}. Получите награду в {TOWN}." />
+    <string id="bb_party_location_town" text="Последний раз замечены близ {TOWN}. Получите награду там." />
+    <string id="bb_captured_title" text="Главарь разбойников захвачен" />
+    <string id="bb_captured_flavor" text="{HERO} теперь ваш пленник. Сдайте его в назначенном городе, чтобы получить награду." />
+    <string id="bb_captured_button" text="Понятно" />
+    <string id="bb_sell_wanted" text="Сдать {BB_HERO} за награду ({BB_GOLD}{GOLD_ICON})" />
+    <!-- ===== Existing bounty and plunder keys ===== -->
+    <string id="bb_msg_relief_villages" text="Подвластные городу деревни тоже благодарны (+1 к отношениям)." />
+    <string id="bb_flavor_bounty_sold" text="Награда за захваченного главаря разбойников выплачена в {LOCATION}." />
+    <!-- ===== Public execution ===== -->
+    <string id="bb_exec_ground" text="Площадь публичных казней" />
+    <string id="bb_exec_title" text="Публичная казнь" />
+    <string id="bb_exec_picker_hint" text="Казнить {HERO} на глазах у горожан." />
+    <string id="bb_exec_picker_description" text="Выберите главаря разбойников, которого казнят на глазах у горожан." />
+    <string id="bb_exec_execute" text="Казнить" />
+    <string id="bb_exec_cancel" text="Отмена" />
+    <string id="bb_exec_continue" text="Продолжить" />
+    <string id="bb_exec_scene_failed" text="Не удалось открыть сцену казни." />
+    <string id="bb_exec_notification" text="Публичная казнь: {REPORT}" />
+    <string id="bb_exec_influence_reward" text="+{INFLUENCE} влияния" />
+    <string id="bb_exec_no_clan" text="Влияние не начислено, так как у вас нет клана." />
+    <string id="bb_exec_report" text="{HERO} казнён на глазах у горожан.&#10;&#10;Награды:&#10;+{RENOWN} известности&#10;{INFLUENCE}" />
+    <!-- ===== Bounty cancellation and delivery ===== -->
+    <string id="bb_bounty_escaped_named" text="{LEADER} сбежал. Награда отменена." />
+    <string id="bb_bounty_escaped" text="Разыскиваемый главарь разбойников сбежал. Награда отменена." />
+    <string id="bb_bounty_defeated_named" text="Банда {LEADER} разбила вас. Награда отменена." />
+    <string id="bb_bounty_defeated" text="Разыскиваемые разбойники разбили вас. Награда отменена." />
+    <string id="bb_bounty_unresolved" text="Не удалось завершить розыск: главарь или город сдачи недоступен." />
+    <string id="bb_bounty_destroyed_named" text="Разыскиваемый отряд {LEADER} уничтожен. Награда отменена." />
+    <string id="bb_bounty_destroyed" text="Разыскиваемый отряд разбойников уничтожен. Награда отменена." />
+    <string id="bb_bounty_prisoner_died" text="Разыскиваемый главарь разбойников погиб. Вы всё ещё можете получить награду в назначенном городе." />
+    <string id="bb_bounty_dead_claim_town" text="Разыскиваемый главарь разбойников мёртв. Получите награду в {TOWN}." />
+    <string id="bb_bounty_leader_fallback" text="Главарь разбойников" />
+    <string id="bb_claim_dead_text" text="Получить награду за убитого главаря разбойников ({BB_GOLD}{GOLD_ICON})" />
+
+    <!-- ===== Added: strings present in English but missing in this language ===== -->
+    <string id="bb_prisoner_start" text="Чего ты хочешь от меня? Ты уже отнял мою свободу." />
+    <string id="bb_prisoner_intro" text="Чего ты хочешь от меня? Ты уже отнял мою свободу." />
+    <string id="bb_prisoner_ask_band" text="На кого вы с твоей шайкой работали?" />
+    <string id="bb_prisoner_band_answer" text="Никакой лорд нам не платил. Мы шли за деньгами и отвечали только перед собой." />
+    <string id="bb_prisoner_ask_future" text="Что ты будешь делать теперь?" />
+    <string id="bb_prisoner_future_answer" text="Пока что? Подожду и посмотрю, что ты решишь со мной делать." />
+    <string id="bb_prisoner_release" text="Ты свободен. Оставь эту жизнь позади." />
+    <string id="bb_prisoner_leave" text="Это всё. Назад к пленникам." />
+    <string id="bb_persuade_recruit_normal" text="Ты мог бы оставить эту жизнь и ехать со мной." />
+    <string id="bb_persuade_recruit_wanted" text="Присоединяйся ко мне. Я заплачу твою награду и помогу оставить преступления позади." />
+    <string id="bb_persuasion_begin_unavailable" text="Сейчас мы не можем это обсудить." />
+    <string id="bb_persuasion_begin_normal" text="Почему я должен тебе верить? Дай мне причину следовать за тобой." />
+    <string id="bb_persuasion_begin_wanted" text="За мою голову назначена награда. Зачем тебе брать на себя это бремя?" />
+    <string id="bb_persuasion_argument_1" text="У тебя есть шанс заслужить честное имя." />
+    <string id="bb_persuasion_argument_2" text="Я знаю, как люди выживают на дорогах. Твои навыки не должны пропадать зря." />
+    <string id="bb_persuasion_argument_3" text="Встань со мной, и вместо врагов у тебя будут союзники." />
+    <string id="bb_persuasion_argument_4" text="Ты знаешь, чем кончится этот путь. Присоединившись ко мне, ты многое приобретёшь." />
+    <string id="bb_persuasion_used" text="Этот довод уже был использован." />
+    <string id="bb_persuasion_give_up" text="Мне больше нечего сказать." />
+    <string id="bb_persuasion_give_up_answer" text="Тогда на этом всё." />
+    <string id="bb_persuasion_react_critical_success" text="Тут мне нечего возразить." />
+    <string id="bb_persuasion_react_success" text="В твоих словах, возможно, есть доля правды." />
+    <string id="bb_persuasion_react_critical_failure" text="Нет. Я достаточно наслушался." />
+    <string id="bb_persuasion_react_failure" text="Я не убеждён." />
+    <string id="bb_persuasion_success" text="Хорошо. Я оставлю эту жизнь позади и поеду с тобой." />
+    <string id="bb_persuasion_failed" text="Нет. Ты меня не убедил." />
+    <string id="bb_persuasion_continue" text="Я слушаю. Что ещё ты хочешь сказать?" />
+    <string id="bb_recruit_slot_lost" text="Не удалось завершить вербовку: достигнут лимит спутников." />
+    <string id="bb_recruit_technical_failure" text="Не удалось завершить вербовку. Проверьте лог мода." />
+    <string id="bb_persuasion_model_unavailable" text="Убеждение бандитов недоступно с текущей моделью убеждения." />
+    <string id="bb_prisoner_release_failed" text="Не удалось освободить пленника." />
+    <string id="bb_prisoner_release_success" text="Главарь бандитов освобождён." />
+    <string id="bb_recruit_success" text="{NAME} присоединился к вашему отряду." />
+    <string id="bb_recruit_wanted_success" text="{NAME} присоединился к вашему отряду. Выплатите награду в назначенном городе, чтобы снять обвинения." />
+    <string id="bb_pay_recruit_fine" text="Заплатите {BB_GOLD}{GOLD_ICON}, чтобы снять награду с {BB_HERO}" />
+    <string id="bb_recruit_fine_not_enough" text="У вас недостаточно золота, чтобы заплатить эту награду." />
+    <string id="bb_recruit_fine_paid" text="Награда за {NAME} снята за {GOLD} динаров." />
+    <string id="bb_exec_party_report" text="{HERO} был казнён вашим отрядом.&#10;&#10;Награды:&#10;+{RENOWN} славы&#10;{INFLUENCE}" />
+    <string id="bb_factor_speed" text="Модификатор скорости бандитов" />
+    <string id="bb_menu_sell" text="Продать схваченного разыскиваемого бандита за награду" />
+    <string id="bb_cap_title" text="ПОЙМАН РАЗЫСКИВАЕМЫЙ БАНДИТ" />
+    <string id="bb_cap_text" text="{NAME} теперь находится у вас в плену." />
+    <string id="bb_cap_location" text="Продайте его в любой таверне за награду." />
+    <string id="bb_exec_party_invalid" text="Этого пленника нельзя казнить с помощью этой опции." />
+    <string id="bb_exec_party_title" text="Казнить главаря бандитов" />
+    <string id="bb_exec_party_confirm" text="Казнить {HERO} вашим отрядом?" />
+    <string id="bb_exec_confirmation_failed" text="Не удалось открыть окно подтверждения казни." />
+    <string id="bb_exec_start_failed" text="Не удалось начать казнь." />
+  </strings>
+</base>

@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Türkçe" />
+  </tags>
+  <strings>
+
+    <!-- ===== Release popup (BanditReleasePopup) ===== -->
+    <string id="bb_rel_title" text="YENİ BİR HAYAT" />
+    <string id="bb_rel_sub" text="Cesaretinizden ve becerinizden ilham alan o, yolunu değiştirmeye karar verdi." />
+    <string id="bb_rel_crime_1" text="Kılıcını ve sancağını bıraktı." />
+    <string id="bb_rel_crime_2" text="Yolun ona saklamak isteyeceği hiçbir şey öğretmediğini söylüyor." />
+    <string id="bb_rel_crime_3" text="Bu sefer dürüst yoldan para kazanacağına yemin ediyor." />
+    <string id="bb_rel_crime_4" text="Birileri ona bir kupanın bir yaydan daha çok kazandırdığını söylemiş." />
+    <string id="bb_rel_hint" text="Şimdi {TOWN} meyhanesinde oturuyor, hizmet edecek birini bekliyor." />
+    <string id="bb_rel_sign" text="{TOWN} MEYHANESİ" />
+    <string id="bb_rel_button" text="Bol şans" />
+    <string id="bb_msg_captured" text="{NAME} yakalandı ve artık esirleriniz arasında." />
+
+    <!-- ===== Wanted popup / bounty (WantedPopupVM, BanditBountyBehavior) ===== -->
+    <string id="bb_wanted_sign" text="EN ÇOK ARANAN" />
+    <string id="bb_sign_number" text="No. {NUM}" />
+    <string id="bb_wanted_button" text="Anlaşıldı" />
+    <string id="bb_wanted_tag" text="[ARANIYOR]" />
+    <string id="bb_party_title" text="Aranan Haydut Grubu" />
+    <string id="bb_party_flavor" text="{PARTY} görmezden gelinemeyecek kadar tehlikeli hale geldi ve artık başına ödül konuldu." />
+    <string id="bb_party_location" text="En son {TOWN} yakınlarında görüldü" />
+    <string id="bb_msg_relief" text="{TOWN} halkı, aranan bir haydudu durdurduğun için minnettar (+{GAIN} ilişki)." />
+
+    <!-- ===== Plunder of War (PlunderPopupVM, PlunderOfWar) ===== -->
+    <string id="bb_plunder_more_one" text="+1 eşya daha" />
+    <string id="bb_plunder_more_many" text="+{COUNT} eşya daha" />
+    <string id="bb_plunder_more_hint" text="Tüm ganimeti görmek için envanterine bak" />
+    <string id="bb_plunder_wargear" text="Savaş Teçhizatı" />
+    <string id="bb_flavor_crushing" text="Korkunç bir orduya karşı ezici bir zafer." />
+    <string id="bb_flavor_hard" text="Gerçek bir tehdide karşı zor kazanılmış bir savaş." />
+    <string id="bb_flavor_clean" text="Kanun kaçaklarının tertemiz bir şekilde temizlenmesi." />
+    <string id="bb_flavor_brief" text="Kısa bir çatışma, çabucak halledildi." />
+
+    <!-- ===== General ===== -->
+    <string id="bb_msg_difficulty" text="[BetterBandits] Zorluk: {DIFF}" />
+    <string id="bb_diff_default" text="Varsayılan" />
+    <string id="bb_diff_easy" text="Kolay" />
+    <string id="bb_diff_medium" text="Orta" />
+    <string id="bb_diff_hard" text="Zor" />
+
+
+    <string id="bb_set_title" text="Better Bandits Plus" />
+    <string id="bb_msg_bounty" text="Ödül alındı: +{GOLD} dinar." />
+    <string id="bb_party_name" text="{LEADER} Çetesi" />
+    <!-- Groups -->
+    <string id="bb_grp_general" text="Genel" />
+    <string id="bb_grp_popups" text="Genel" />
+    <string id="bb_grp_combat" text="Savaş ve Teçhizat" />
+    <string id="bb_grp_limits" text="Haydut Grubu Sınırları" />
+    <string id="bb_grp_bounty" text="Ödül Sistemi" />
+    <string id="bb_grp_boosts" text="Oyuncu Güçlendirmeleri" />
+    <string id="bb_grp_plunder" text="Savaş Ganimeti" />
+    <string id="bb_grp_power" text="Haydut Gücü" />
+    <!-- General -->
+    <string id="bb_opt_modenabled" text="Better Bandits Plus'ı Etkinleştir" />
+    <string id="bb_opt_modenabled_h" text="Ana şalter. Abonelikten çıkmadan modun tüm etkilerini kapatmak için devre dışı bırakın." />
+    <string id="bb_opt_difficulty" text="Haydut Zorluğu" />
+    <string id="bb_opt_difficulty_h" text="Haydut zorluğunu değiştirir. Uygulanması için yeniden başlatma gerekir." />
+    <string id="bb_opt_debuglog" text="Hata Ayıklama Günlüğünü Etkinleştir" />
+    <string id="bb_opt_debuglog_h" text="Sorun giderme için modun kendi Logs klasörüne (Modules\BetterBanditsPlus\Logs) betterbandits.log yazar. Varsayılan olarak kapalı." />
+    <string id="bb_opt_ambushers" text="Pusucu Haydutları Etkinleştir" />
+    <string id="bb_opt_ambushers_h" text="Pusucu birliklerine ve sığınak mangalarına izin verir. Kapatmak, mevcut Pusucu gruplarını ve birliklerini kampanyadan kaldırır. Ansiklopedide kalırlar." />
+    <string id="bb_opt_popups" text="Açılır Pencereleri Etkinleştir" />
+    <string id="bb_opt_popups_h" text="Açık: açılır pencereleri gösterir. Kapalı: bunun yerine mesaj günlüğünde renkli bir mesaj gösterir." />
+    <!-- Combat & Equipment -->
+    <string id="bb_opt_skillmult" text="Haydut Beceri Çarpanı" />
+    <string id="bb_opt_skillmult_h" text="Haydutların becerilerini artırır." />
+    <string id="bb_opt_tiermult" text="Haydut Seviye Çarpanı" />
+    <string id="bb_opt_tiermult_h" text="Haydut birliklerinin seviyesini çarpar. 1 = varsayılan, 2 = seviyeyi ikiye katlar (T1→T2, T2→T4), 3 = üç katı. En fazla 6. seviye." />
+    <string id="bb_opt_speedmult" text="Haydut Hız Çarpanı" />
+    <string id="bb_opt_speedmult_h" text="Haydut gruplarının harita hızını çarpar (örn. 1,5 = %50 daha hızlı, 0,5 = yarı hız). Varsayılan 1,0." />
+    <string id="bb_opt_equiprand" text="Rastgele Haydut Teçhizatını Etkinleştir" />
+    <string id="bb_opt_equiprand_h" text="Haydut teçhizatını zorluğa göre rastgele belirler. Orijinal teçhizatı korumak için devre dışı bırakın." />
+    <!-- Bandit Party Limits -->
+    <string id="bb_opt_partycap" text="Haydut Grubu Sınırını Etkinleştir" />
+    <string id="bb_opt_partycap_h" text="Aşağıdaki grup sınırlarını açar veya kapatır. Kapalıyken mod hiçbir haydut grubunu kaldırmaz." />
+    <string id="bb_opt_maxlooters" text="En Fazla Yağmacı Grubu" />
+    <string id="bb_opt_maxlooters_h" text="Yağmacı grupları için ayrı sınır. 0 = tüm yağmacıları kaldır. Orijinalde yaklaşık 100." />
+    <string id="bb_opt_maxhideout" text="Sığınak Başına En Fazla Haydut Grubu" />
+    <string id="bb_opt_maxhideout_h" text="Tek bir sığınağa ait aktif haydut gruplarının kesin sınırı." />
+    <string id="bb_opt_maxglobal" text="En Fazla Haydut Grubu (Genel)" />
+    <string id="bb_opt_maxglobal_h" text="Tüm dünyadaki aktif haydut gruplarının kesin sınırı." />
+    <string id="bb_opt_troopcap" text="Haydut Grubu Asker Sınırını Etkinleştir" />
+    <string id="bb_opt_troopcap_h" text="Haydut gruplarının asgari ve azami boyutunu yönetmek için açın." />
+    <string id="bb_opt_capmin" text="Asgari Grup Askeri" />
+    <string id="bb_opt_capmin_h" text="Bir haydut grubunun doğabileceği veya küçültülebileceği en küçük boyut." />
+    <string id="bb_opt_capmax" text="Azami Grup Askeri" />
+    <string id="bb_opt_capmax_h" text="Haydut grupları asgari ve azami arasında rastgele bir boyutla doğar. Azamiyi aşan gruplar küçültülür." />
+    <!-- Bounty System -->
+    <string id="bb_opt_bounty" text="Haydut Ödül Sistemini Etkinleştir" />
+    <string id="bb_opt_bounty_h" text="Tehlikeli haydut grupları aranan olarak işaretlenir ve yenildiklerinde ödül öder." />
+    <string id="bb_opt_bountythreshold" text="Ödül Tehlike Eşiği" />
+    <string id="bb_opt_bountythreshold_h" text="Bir haydut grubunun (asker sayısı × ortalama seviye) aranan olarak işaretlenmesi için ne kadar tehlikeli olması gerektiği. Patron grupları bu değerden bağımsız olarak her zaman işaretlenir." />
+    <!-- Player Boosts -->
+    <string id="bb_opt_companioncap" text="Yoldaş Sınırı Artışını Etkinleştir" />
+    <string id="bb_opt_companioncap_h" text="Sahip olabileceğin azami yoldaş sayısını artırır." />
+    <string id="bb_opt_companionbonus" text="Yoldaş Sınırı Bonusu" />
+    <string id="bb_opt_companionbonus_h" text="Fazladan kaç yoldaş alabileceğin (temel sınırın üzerine eklenir)." />
+    <string id="bb_opt_clanparty" text="Oyuncu Klanı Grup Sınırı Artışını Etkinleştir" />
+    <string id="bb_opt_clanparty_h" text="Klanının oluşturabileceği grup sayısını artırır." />
+    <string id="bb_opt_clanpartybonus" text="Oyuncu Klanı Grup Sınırı Bonusu" />
+    <string id="bb_opt_clanpartybonus_h" text="Klanının temel sınırın üzerinde kaç ek grup çıkarabileceği." />
+    <!-- Plunder of War -->
+    <string id="bb_opt_plunder" text="Savaş Ganimetini Etkinleştir" />
+    <string id="bb_opt_plunder_h" text="Haydutlara karşı kazanılan savaşlardan sonra ek dinar, hatıra ve teçhizat verir." />
+    <string id="bb_opt_coinmult" text="Ganimet Para Çarpanı" />
+    <string id="bb_opt_coinmult_h" text="Yenilen haydutlardan elde edilen ek dinarı çarpar." />
+    <string id="bb_opt_plundernotif" text="Ganimet Bildirimini Göster" />
+    <string id="bb_opt_plundernotif_h" text="Haydutlara karşı bir savaşı kazandıktan sonra ganimeti özetleyen bir pencere gösterir." />
+    <!-- Bandit Power -->
+    <string id="bb_opt_power" text="Haydut Gücünü Etkinleştir" />
+    <string id="bb_opt_power_h" text="Haydut ve yağmacı grupları sabit kalmak yerine kampanya boyunca güçlenir ve daha akıllı savaş taktikleri kullanır." />
+    <string id="bb_opt_powerramp" text="Güç Artış Süresi (yıl)" />
+    <string id="bb_opt_powerramp_h" text="Haydut güç katsayısının 0'dan tam güce çıkması için gereken oyun içi yıl." />
+    <string id="bb_opt_powermax" text="Haydut Gücü En Büyük Grup Boyutu" />
+    <string id="bb_opt_powermax_h" text="Haydut gücü arttıkça bir haydut grubunun ulaşabileceği tavan." />
+
+    <string id="bb_menu_handover" text="Yakalanan haydut liderlerini ödül karşılığında teslim et" />
+    <string id="bb_msg_bounty_received" text="{COUNT} haydut lideri için ödül alındı: +{GOLD} dinar." />
+    <string id="bb_msg_leader_prisoner" text="Haydut lideri {NAME} esir alındı." />
+    <string id="bb_msg_wanderer" text="Haydut lideri {NAME} gezgin oldu ve şimdi {TOWN} meyhanesinde bekliyor." />
+    <string id="bb_party_of" text="{LEADER} Çetesi" />
+
+    <string id="bb_title_plunder" text="Savaş Ganimeti" />
+    <string id="bb_flavor_bounty_near" text="Aranan grup {LOCATION} yakınlarında yakalandı." />
+    <string id="bb_flavor_bounty_done" text="Aranan grup halledildi." />
+    <string id="bb_war_gear" text="Savaş Teçhizatı" />
+
+    <string id="bb_cat_bounty" text="ÖDÜL" />
+    <string id="bb_cat_weapons" text="SİLAHLAR" />
+    <string id="bb_cat_ammo" text="MÜHİMMAT" />
+    <string id="bb_cat_armour" text="ZIRHLAR" />
+    <string id="bb_cat_mounts" text="BİNEKLER" />
+    <string id="bb_cat_other" text="DİĞER" />
+
+    <string id="bb_gold_plus" text="+{GOLD} dinar" />
+    <string id="bb_total" text="Toplam ganimet:  {GOLD} dinar" />
+    <string id="bb_and_item" text="ve {COUNT} eşya" />
+    <string id="bb_and_items" text="ve {COUNT} eşya" />
+    <string id="bb_coin" text="PARA" />
+    <string id="bb_coin_line" text="Keselerinden +{GOLD} dinar" />
+    <string id="bb_claim" text="Al" />
+
+    <string id="bb_tier" text="Seviye {N}" />
+    <string id="bb_worth" text="değeri {VALUE} dinar" />
+
+    <string id="bb_type_1h" text="Tek Elli Silah" />
+    <string id="bb_type_2h" text="İki Elli Silah" />
+    <string id="bb_type_polearm" text="Direkli Silah" />
+    <string id="bb_type_bow" text="Yay" />
+    <string id="bb_type_crossbow" text="Tatar Yayı" />
+    <string id="bb_type_thrown" text="Atılan Silah" />
+    <string id="bb_type_arrows" text="Oklar" />
+    <string id="bb_type_bolts" text="Tatar Yayı Okları" />
+    <string id="bb_type_shield" text="Kalkan" />
+    <string id="bb_type_helmet" text="Miğfer" />
+    <string id="bb_type_body" text="Gövde Zırhı" />
+    <string id="bb_type_boots" text="Çizme" />
+    <string id="bb_type_gloves" text="Eldiven" />
+    <string id="bb_type_cape" text="Pelerin" />
+    <string id="bb_type_mount" text="Binek" />
+    <string id="bb_type_harness" text="At Zırhı" />
+
+    <string id="bb_wanted_party_name" text="{LEADER} Çetesi" />
+    <string id="bb_party_location_both" text="En son {NEAR} yakınlarında görüldü. Ödülü {TOWN} şehrinde teslim al." />
+    <string id="bb_party_location_town" text="En son {TOWN} yakınlarında görüldü. Ödülü orada teslim al." />
+    <string id="bb_captured_title" text="Haydut Lideri Yakalandı" />
+    <string id="bb_captured_flavor" text="{HERO} artık esirin. Ödülü almak için onu belirlenen şehirde teslim et." />
+    <string id="bb_captured_button" text="Anlaşıldı" />
+    <string id="bb_sell_wanted" text="{BB_HERO} esirini ödül karşılığında teslim et ({BB_GOLD}{GOLD_ICON})" />
+    <!-- ===== Existing bounty and plunder keys ===== -->
+    <string id="bb_msg_relief_villages" text="Ona bağlı köyler de minnettar (+1 ilişki)." />
+    <string id="bb_flavor_bounty_sold" text="Yakalanan haydut liderinin ödülü {LOCATION} bölgesinde ödendi." />
+    <!-- ===== Public execution ===== -->
+    <string id="bb_exec_ground" text="Halka açık infaz alanı" />
+    <string id="bb_exec_title" text="Halka Açık İnfaz" />
+    <string id="bb_exec_picker_hint" text="{HERO} halkın önünde infaz edilsin." />
+    <string id="bb_exec_picker_description" text="Halkın önünde infaz edilecek haydut liderini seç." />
+    <string id="bb_exec_execute" text="İnfaz Et" />
+    <string id="bb_exec_cancel" text="İptal" />
+    <string id="bb_exec_continue" text="Devam" />
+    <string id="bb_exec_scene_failed" text="İnfaz sahnesi açılamadı." />
+    <string id="bb_exec_notification" text="Halka Açık İnfaz: {REPORT}" />
+    <string id="bb_exec_influence_reward" text="+{INFLUENCE} Nüfuz" />
+    <string id="bb_exec_no_clan" text="Klanın olmadığı için nüfuz verilmedi." />
+    <string id="bb_exec_report" text="{HERO} halkın önünde infaz edildi.&#10;&#10;Ödüller:&#10;+{RENOWN} Şöhret&#10;{INFLUENCE}" />
+    <!-- ===== Bounty cancellation and delivery ===== -->
+    <string id="bb_bounty_escaped_named" text="{LEADER} kaçtı. Ödül iptal edildi." />
+    <string id="bb_bounty_escaped" text="Aranan haydut lideri kaçtı. Ödül iptal edildi." />
+    <string id="bb_bounty_defeated_named" text="{LEADER} çetesi seni yendi. Ödül iptal edildi." />
+    <string id="bb_bounty_defeated" text="Aranan haydutlar seni yendi. Ödül iptal edildi." />
+    <string id="bb_bounty_unresolved" text="Lider veya teslim şehri kullanılamadığı için ödül sonuçlandırılamadı." />
+    <string id="bb_bounty_destroyed_named" text="{LEADER} çetesinin aranan grubu yok edildi. Ödül iptal edildi." />
+    <string id="bb_bounty_destroyed" text="Aranan bir haydut grubu yok edildi. Ödül iptal edildi." />
+    <string id="bb_bounty_prisoner_died" text="Aranan haydut lideri öldü. Ödülü yine de belirlenen şehirde alabilirsin." />
+    <string id="bb_bounty_dead_claim_town" text="Aranan haydut lideri öldü. Ödülü {TOWN} şehrinde al." />
+    <string id="bb_bounty_leader_fallback" text="Haydut lideri" />
+    <string id="bb_claim_dead_text" text="Öldürülen haydut liderinin ödülünü al ({BB_GOLD}{GOLD_ICON})" />
+
+    <!-- ===== Added: strings present in English but missing in this language ===== -->
+    <string id="bb_prisoner_start" text="Benden ne istiyorsun? Özgürlüğümü zaten elimden aldın." />
+    <string id="bb_prisoner_intro" text="Benden ne istiyorsun? Özgürlüğümü zaten elimden aldın." />
+    <string id="bb_prisoner_ask_band" text="Sen ve çeten kimin için çalışıyordunuz?" />
+    <string id="bb_prisoner_band_answer" text="Hiçbir lord bize ödeme yapmadı. Parayı takip ettik ve yalnızca kendimize hesap verdik." />
+    <string id="bb_prisoner_ask_future" text="Şimdi ne yapacaksın?" />
+    <string id="bb_prisoner_future_answer" text="Şimdilik mi? Bekleyip benimle ne yapmaya karar vereceğini göreceğim." />
+    <string id="bb_prisoner_release" text="Gidebilirsin. Bu hayatı geride bırak." />
+    <string id="bb_prisoner_leave" text="Hepsi bu. Tutsaklara dön." />
+    <string id="bb_persuade_recruit_normal" text="Bu hayatı geride bırakıp benimle at sürebilirsin." />
+    <string id="bb_persuade_recruit_wanted" text="Bana katıl. Ödülünü ben öderim ve suçlarını geride bırakmana yardım ederim." />
+    <string id="bb_persuasion_begin_unavailable" text="Bunu şu an konuşamayız." />
+    <string id="bb_persuasion_begin_normal" text="Neden sana güveneyim? Seni takip etmem için bir sebep ver." />
+    <string id="bb_persuasion_begin_wanted" text="Kafama bir fiyat biçilmiş. Neden bu yükü üstlenmek isteyesin ki?" />
+    <string id="bb_persuasion_argument_1" text="Dürüst bir isim kazanma şansın var." />
+    <string id="bb_persuasion_argument_2" text="Yollarda insanların nasıl hayatta kaldığını biliyorum. Becerilerin boşa gitmek zorunda değil." />
+    <string id="bb_persuasion_argument_3" text="Benimle durursan düşman yerine müttefikin olur." />
+    <string id="bb_persuasion_argument_4" text="Bu yolun nereye varacağını biliyorsun. Bana katılmakla kazanacağın daha çok şey var." />
+    <string id="bb_persuasion_used" text="Bu argüman zaten kullanıldı." />
+    <string id="bb_persuasion_give_up" text="Söyleyecek başka bir şeyim yok." />
+    <string id="bb_persuasion_give_up_answer" text="O zaman işimiz bitti." />
+    <string id="bb_persuasion_react_critical_success" text="Buna itiraz edemem." />
+    <string id="bb_persuasion_react_success" text="Belki söylediklerinde bir gerçek payı vardır." />
+    <string id="bb_persuasion_react_critical_failure" text="Hayır. Yeterince dinledim." />
+    <string id="bb_persuasion_react_failure" text="İkna olmadım." />
+    <string id="bb_persuasion_success" text="Pekâlâ. O hayatı geride bırakıp seninle at süreceğim." />
+    <string id="bb_persuasion_failed" text="Hayır. Beni ikna etmedin." />
+    <string id="bb_persuasion_continue" text="Dinliyorum. Başka neyin var söyleyecek?" />
+    <string id="bb_recruit_slot_lost" text="Yoldaş sınırın dolu olduğu için katılım tamamlanamadı." />
+    <string id="bb_recruit_technical_failure" text="Katılım tamamlanamadı. Mod günlüğünü kontrol edin." />
+    <string id="bb_persuasion_model_unavailable" text="Mevcut ikna modeliyle haydut iknası kullanılamıyor." />
+    <string id="bb_prisoner_release_failed" text="Tutsak serbest bırakılamadı." />
+    <string id="bb_prisoner_release_success" text="Haydut lideri serbest bırakıldı." />
+    <string id="bb_recruit_success" text="{NAME} grubuna katıldı." />
+    <string id="bb_recruit_wanted_success" text="{NAME} grubuna katıldı. Suçları temizlemek için belirlenen kasabada ödülü öde." />
+    <string id="bb_pay_recruit_fine" text="{BB_HERO} adlı kişinin ödülünü temizlemek için {BB_GOLD}{GOLD_ICON} öde" />
+    <string id="bb_recruit_fine_not_enough" text="Bu ödülü ödeyecek kadar altının yok." />
+    <string id="bb_recruit_fine_paid" text="{NAME} için ödül {GOLD} dinar karşılığında temizlendi." />
+    <string id="bb_exec_party_report" text="{HERO}, grubun tarafından idam edildi.&#10;&#10;Ödüller:&#10;+{RENOWN} Şöhret&#10;{INFLUENCE}" />
+    <string id="bb_factor_speed" text="Haydut Hız Modifikatörü" />
+    <string id="bb_menu_sell" text="Yakalanan aranan haydutu ödül karşılığında sat" />
+    <string id="bb_cap_title" text="ARANAN HAYDUT YAKALANDI" />
+    <string id="bb_cap_text" text="{NAME} artık tutsakların arasında." />
+    <string id="bb_cap_location" text="Ödül için herhangi bir handa sat." />
+    <string id="bb_exec_party_invalid" text="Bu tutsak bu seçenekle idam edilemez." />
+    <string id="bb_exec_party_title" text="Haydut Lideri İdam Et" />
+    <string id="bb_exec_party_confirm" text="{HERO} grubunla idam edilsin mi?" />
+    <string id="bb_exec_confirmation_failed" text="İdam onayı açılamadı." />
+    <string id="bb_exec_start_failed" text="İdam başlatılamadı." />
+  </strings>
+</base>
