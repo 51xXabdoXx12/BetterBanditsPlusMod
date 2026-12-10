@@ -20,14 +20,91 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 {
     private const int DialoguePriority = 1000;
 
-    // StringIds of leaders who already had their one chance.
+    // StringIds of leaders whose persuasion attempt has been used.
     private List<string> _attemptedLeaderIds = new List<string>();
 
-    // These actions wait until the player returns to the map.
+    // Actions waiting until the player returns to the map.
     private List<string> _pendingRecruitIds = new List<string>();
     private List<string> _pendingReleaseIds = new List<string>();
 
-    // Used only while the current conversation is open.
+    // Current conversation state.
+    private PersuasionOptionArgs[] _banditPersuasionOptions;
+    private string _banditPersuasionHeroId;
+    private bool _banditPersuasionRunning;
+
+    // 0 to 3 are the four argument rounds.
+    // 4 means all rounds have been used.
+    private int _banditPersuasionStage;
+
+    private static string _lastPrisonerStartDiag;
+
+    // Used only to identify this mod's persuasion options
+    // in the scoped Harmony patch below.
+    internal static readonly HashSet<PersuasionOptionArgs>
+        ActiveBanditPersuasionOptions =
+            new HashSet<PersuasionOptionArgs>();
+
+    internal static bool ActiveBanditPersuasionIsWanted;
+
+    // One generated chance per option, stable for the current session.
+    internal static readonly Dictionary<PersuasionOptionArgs, float>
+        ActiveBanditPersuasionChances =
+            new Dictionary<PersuasionOptionArgs, float>();
+
+    private static readonly string[] BanditArgumentTexts =
+    {
+        // Round 1
+        "{=bb_persuasion_argument_1}" +
+        "You have a chance to earn an honest name.",
+
+        "{=bb_persuasion_argument_2}" +
+        "I know how people survive on the roads. Your skills need not go to waste.",
+
+        "{=bb_persuasion_argument_3}" +
+        "Stand with me and you will have allies instead of enemies.",
+
+        "{=bb_persuasion_argument_4}" +
+        "You know where this road ends. There is more to gain by joining me.",
+
+        // Round 2
+        "{=bb_persuasion_argument_5}" +
+        "You deserve more than a life spent looking over your shoulder.",
+
+        "{=bb_persuasion_argument_6}" +
+        "You know these roads. That knowledge could be valuable to me.",
+
+        "{=bb_persuasion_argument_7}" +
+        "Fight beside us, and your courage will be remembered.",
+
+        "{=bb_persuasion_argument_8}" +
+        "There is better coin to be made with me than against me.",
+
+        // Round 3
+        "{=bb_persuasion_argument_9}" +
+        "Everyone deserves a chance to choose a different path.",
+
+        "{=bb_persuasion_argument_10}" +
+        "A skilled leader knows when it is time to change sides.",
+
+        "{=bb_persuasion_argument_11}" +
+        "My companions will judge you by what you do from now on.",
+
+        "{=bb_persuasion_argument_12}" +
+        "Stay my enemy and you gain nothing. Join me and you may prosper.",
+
+        // Round 4
+        "{=bb_persuasion_argument_13}" +
+        "Come with me. Your past need not decide your future.",
+
+        "{=bb_persuasion_argument_14}" +
+        "You have survived this long by knowing which chances to take.",
+
+        "{=bb_persuasion_argument_15}" +
+        "Give me your word, and I will give you a place among us.",
+
+        "{=bb_persuasion_argument_16}" +
+        "This is your opportunity to turn a defeat into a new beginning."
+    };
 
     public override void RegisterEvents()
     {
@@ -61,7 +138,6 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         if (_pendingReleaseIds == null)
             _pendingReleaseIds = new List<string>();
     }
-    private static string _lastPrisonerStartDiag;
 
     private static bool CheckPrisonerStart()
     {
@@ -116,6 +192,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             return false;
         }
     }
+
     private void StartBanditPersuasion()
     {
         Hero hero = Hero.OneToOneConversationHero;
@@ -128,7 +205,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         }
 
         // This implementation patches DefaultPersuasionModel specifically.
-        // Avoid silently showing the wrong probabilities with a replacement model.
+        // Avoid silently showing wrong probabilities with a replacement model.
         if (Campaign.Current.Models.PersuasionModel == null ||
             Campaign.Current.Models.PersuasionModel.GetType() !=
                 typeof(DefaultPersuasionModel))
@@ -139,8 +216,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             InformationManager.DisplayMessage(
                 new InformationMessage(
                     BBText.S(
-    "bb_persuasion_model_unavailable",
-    "Bandit persuasion is unavailable with the current persuasion model."),
+                        "bb_persuasion_model_unavailable",
+                        "Bandit persuasion is unavailable with the current persuasion model."),
                     Color.FromUint(0xFF8800FF)));
 
             return;
@@ -172,48 +249,60 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
         try
         {
-            _banditPersuasionOptions = new[]
+            _banditPersuasionStage = 0;
+
+            _banditPersuasionOptions =
+                new PersuasionOptionArgs[BanditArgumentTexts.Length];
+
+            for (int i = 0; i < BanditArgumentTexts.Length; i++)
             {
-            new PersuasionOptionArgs(
-                DefaultSkills.Charm,
-                DefaultTraits.Mercy,
-                TraitEffect.Positive,
-                PersuasionArgumentStrength.Normal,
-                true,
-                new TextObject(
-                    "{=bb_persuasion_argument_1}" +
-                    "You have a chance to earn an honest name.")),
+                int position = i % 4;
 
-            new PersuasionOptionArgs(
-                DefaultSkills.Roguery,
-                DefaultTraits.Calculating,
-                TraitEffect.Positive,
-                PersuasionArgumentStrength.Normal,
-                true,
-                new TextObject(
-                    "{=bb_persuasion_argument_2}" +
-                    "I know how people survive on the roads. Your skills need not go to waste.")),
-
-            new PersuasionOptionArgs(
-                DefaultSkills.Charm,
-                DefaultTraits.Honor,
-                TraitEffect.Positive,
-                PersuasionArgumentStrength.Normal,
-                true,
-                new TextObject(
-                    "{=bb_persuasion_argument_3}" +
-                    "Stand with me and you will have allies instead of enemies.")),
-
-            new PersuasionOptionArgs(
-                DefaultSkills.Roguery,
-                DefaultTraits.Calculating,
-                TraitEffect.Positive,
-                PersuasionArgumentStrength.Normal,
-                true,
-                new TextObject(
-                    "{=bb_persuasion_argument_4}" +
-                    "You know where this road ends. There is more to gain by joining me."))
-        };
+                if (position == 0)
+                {
+                    _banditPersuasionOptions[i] =
+                        new PersuasionOptionArgs(
+                            DefaultSkills.Charm,
+                            DefaultTraits.Mercy,
+                            TraitEffect.Positive,
+                            PersuasionArgumentStrength.Normal,
+                            true,
+                            new TextObject(BanditArgumentTexts[i]));
+                }
+                else if (position == 1)
+                {
+                    _banditPersuasionOptions[i] =
+                        new PersuasionOptionArgs(
+                            DefaultSkills.Roguery,
+                            DefaultTraits.Calculating,
+                            TraitEffect.Positive,
+                            PersuasionArgumentStrength.Normal,
+                            true,
+                            new TextObject(BanditArgumentTexts[i]));
+                }
+                else if (position == 2)
+                {
+                    _banditPersuasionOptions[i] =
+                        new PersuasionOptionArgs(
+                            DefaultSkills.Charm,
+                            DefaultTraits.Honor,
+                            TraitEffect.Positive,
+                            PersuasionArgumentStrength.Normal,
+                            true,
+                            new TextObject(BanditArgumentTexts[i]));
+                }
+                else
+                {
+                    _banditPersuasionOptions[i] =
+                        new PersuasionOptionArgs(
+                            DefaultSkills.Roguery,
+                            DefaultTraits.Calculating,
+                            TraitEffect.Positive,
+                            PersuasionArgumentStrength.Normal,
+                            true,
+                            new TextObject(BanditArgumentTexts[i]));
+                }
+            }
 
             ActiveBanditPersuasionOptions.Clear();
             ActiveBanditPersuasionChances.Clear();
@@ -228,21 +317,28 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
             int charm = Math.Max(
                 0,
-                Math.Min(300, player.GetSkillValue(DefaultSkills.Charm)));
+                Math.Min(
+                    300,
+                    player.GetSkillValue(DefaultSkills.Charm)));
 
             int roguery = Math.Max(
                 0,
-                Math.Min(300, player.GetSkillValue(DefaultSkills.Roguery)));
+                Math.Min(
+                    300,
+                    player.GetSkillValue(DefaultSkills.Roguery)));
 
             float baseChance = wanted ? 0.10f : 0.05f;
             float maxChance = wanted ? 0.70f : 0.65f;
 
             for (int i = 0; i < _banditPersuasionOptions.Length; i++)
             {
-                PersuasionOptionArgs option = _banditPersuasionOptions[i];
+                PersuasionOptionArgs option =
+                    _banditPersuasionOptions[i];
 
-                // Options 0 and 2 use Charm; options 1 and 3 use Roguery.
-                bool charmOption = i == 0 || i == 2;
+                // Positions 0 and 2 use Charm.
+                // Positions 1 and 3 use Roguery.
+                int position = i % 4;
+                bool charmOption = position == 0 || position == 2;
 
                 float skillBonus = charmOption
                     ? charm * 0.0012f + roguery * 0.0008f
@@ -282,9 +378,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
             _banditPersuasionRunning = true;
 
-            // One complete persuasion session per leader.
-            if (!_attemptedLeaderIds.Contains(hero.StringId))
-                _attemptedLeaderIds.Add(hero.StringId);
+            // The attempt is not recorded here.
+            // It is recorded when the player chooses an argument.
 
             // Clean up if the conversation is closed unexpectedly.
             Campaign.Current.ConversationManager.ConversationEndOneShot +=
@@ -301,6 +396,33 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
                 "[BanditPersuasion] Start failed: " + e);
 
             EndBanditPersuasion();
+        }
+    }
+
+    private void MarkBanditPersuasionAttempt()
+    {
+        if (!_banditPersuasionRunning ||
+            string.IsNullOrEmpty(_banditPersuasionHeroId))
+        {
+            return;
+        }
+
+        if (!_attemptedLeaderIds.Contains(_banditPersuasionHeroId))
+        {
+            _attemptedLeaderIds.Add(_banditPersuasionHeroId);
+
+            BanditLog.Log(
+                "[BanditPersuasion] Attempt recorded for " +
+                _banditPersuasionHeroId);
+        }
+    }
+
+    private void AdvanceBanditPersuasionStage()
+    {
+        if (_banditPersuasionRunning &&
+            _banditPersuasionStage < 4)
+        {
+            _banditPersuasionStage++;
         }
     }
 
@@ -325,7 +447,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         if (_banditPersuasionOptions[index].IsBlocked)
         {
             hint = new TextObject(
-                "{=bb_persuasion_used}This argument has already been used.");
+                "{=bb_persuasion_used}" +
+                "This argument has already been used.");
 
             return false;
         }
@@ -353,23 +476,27 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         switch (last.Item2)
         {
             case PersuasionOptionResult.CriticalSuccess:
-                reaction = "{=bb_persuasion_react_critical_success}" +
-                           "I cannot argue with that.";
+                reaction =
+                    "{=bb_persuasion_react_critical_success}" +
+                    "I cannot argue with that.";
                 break;
 
             case PersuasionOptionResult.Success:
-                reaction = "{=bb_persuasion_react_success}" +
-                           "Perhaps there is truth in what you say.";
+                reaction =
+                    "{=bb_persuasion_react_success}" +
+                    "Perhaps there is truth in what you say.";
                 break;
 
             case PersuasionOptionResult.CriticalFailure:
-                reaction = "{=bb_persuasion_react_critical_failure}" +
-                           "No. I have heard enough.";
+                reaction =
+                    "{=bb_persuasion_react_critical_failure}" +
+                    "No. I have heard enough.";
                 break;
 
             default:
-                reaction = "{=bb_persuasion_react_failure}" +
-                           "I am not convinced.";
+                reaction =
+                    "{=bb_persuasion_react_failure}" +
+                    "I am not convinced.";
                 break;
         }
 
@@ -407,9 +534,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             return true;
         }
 
-        return _banditPersuasionOptions == null ||
-               _banditPersuasionOptions.All(
-                   option => option == null || option.IsBlocked);
+        // Four arguments were chosen without reaching the target.
+        return _banditPersuasionStage >= 4;
     }
 
     private bool BanditPersuasionCanContinue()
@@ -456,13 +582,15 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         _banditPersuasionRunning = false;
         _banditPersuasionHeroId = null;
         _banditPersuasionOptions = null;
+        _banditPersuasionStage = 0;
 
         ActiveBanditPersuasionOptions.Clear();
         ActiveBanditPersuasionChances.Clear();
         ActiveBanditPersuasionIsWanted = false;
     }
+
     private void RegisterBanditPersuasionLines(
-    CampaignGameStarter starter)
+        CampaignGameStarter starter)
     {
         // Normal bandit leader.
         starter.AddPlayerLine(
@@ -486,7 +614,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             StartBanditPersuasion,
             DialoguePriority);
 
-        // If starting the persuasion failed, return safely to the menu.
+        // If starting persuasion failed, return safely to the menu.
         starter.AddDialogLine(
             "bb_persuasion_begin_unavailable",
             "bb_persuasion_begin",
@@ -520,59 +648,29 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             null,
             DialoguePriority);
 
-        // Argument 1 — Charm.
-        starter.AddPlayerLine(
-            "bb_persuasion_argument_1",
-            "bb_persuasion_options",
-            "bb_persuasion_reaction",
-            "{=bb_persuasion_argument_1}" +
-            "You have a chance to earn an honest name.",
-            () => BanditOptionExists(0),
-            null,
-            DialoguePriority,
-            (out TextObject hint) => BanditOptionClickable(0, out hint),
-            () => _banditPersuasionOptions[0]);
+        // Register all sixteen arguments.
+        // Only the four arguments for the current round are visible.
+        for (int i = 0; i < BanditArgumentTexts.Length; i++)
+        {
+            int optionIndex = i;
+            int optionStage = i / 4;
 
-        // Argument 2 — Roguery.
-        starter.AddPlayerLine(
-            "bb_persuasion_argument_2",
-            "bb_persuasion_options",
-            "bb_persuasion_reaction",
-            "{=bb_persuasion_argument_2}" +
-            "I know how people survive on the roads. Your skills need not go to waste.",
-            () => BanditOptionExists(1),
-            null,
-            DialoguePriority,
-            (out TextObject hint) => BanditOptionClickable(1, out hint),
-            () => _banditPersuasionOptions[1]);
+            starter.AddPlayerLine(
+                "bb_persuasion_argument_" + (i + 1),
+                "bb_persuasion_options",
+                "bb_persuasion_reaction",
+                BanditArgumentTexts[i],
+                () =>
+                    _banditPersuasionStage == optionStage &&
+                    BanditOptionExists(optionIndex),
+                MarkBanditPersuasionAttempt,
+                DialoguePriority,
+                (out TextObject hint) =>
+                    BanditOptionClickable(optionIndex, out hint),
+                () => _banditPersuasionOptions[optionIndex]);
+        }
 
-        // Argument 3 — Charm.
-        starter.AddPlayerLine(
-            "bb_persuasion_argument_3",
-            "bb_persuasion_options",
-            "bb_persuasion_reaction",
-            "{=bb_persuasion_argument_3}" +
-            "Stand with me and you will have allies instead of enemies.",
-            () => BanditOptionExists(2),
-            null,
-            DialoguePriority,
-            (out TextObject hint) => BanditOptionClickable(2, out hint),
-            () => _banditPersuasionOptions[2]);
-
-        // Argument 4 — Roguery.
-        starter.AddPlayerLine(
-            "bb_persuasion_argument_4",
-            "bb_persuasion_options",
-            "bb_persuasion_reaction",
-            "{=bb_persuasion_argument_4}" +
-            "You know where this road ends. There is more to gain by joining me.",
-            () => BanditOptionExists(3),
-            null,
-            DialoguePriority,
-            (out TextObject hint) => BanditOptionClickable(3, out hint),
-            () => _banditPersuasionOptions[3]);
-
-        // Leaving the persuasion still consumes this leader's one attempt.
+        // Leaving consumes the attempt only if an argument was selected.
         starter.AddPlayerLine(
             "bb_persuasion_give_up",
             "bb_persuasion_options",
@@ -592,13 +690,14 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             DialoguePriority);
 
         // NPC reacts to the last native persuasion roll.
+        // After the reaction, move to the next round.
         starter.AddDialogLine(
             "bb_persuasion_reaction",
             "bb_persuasion_reaction",
             "bb_persuasion_check",
             "{=!}{BB_PERSUASION_REACTION}",
             SetBanditPersuasionReaction,
-            null,
+            AdvanceBanditPersuasionStage,
             DialoguePriority);
 
         // Success takes priority over failure.
@@ -632,33 +731,21 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             null,
             DialoguePriority);
     }
-    private PersuasionOptionArgs[] _banditPersuasionOptions;
-    private string _banditPersuasionHeroId;
-    private bool _banditPersuasionRunning;
 
-    // Used only to identify this mod's persuasion options in the
-    // scoped Harmony patch below.
-    internal static readonly HashSet<PersuasionOptionArgs>
-        ActiveBanditPersuasionOptions =
-            new HashSet<PersuasionOptionArgs>();
-
-    internal static bool ActiveBanditPersuasionIsWanted;
-    // One generated chance per option, stable for this persuasion session.
-    internal static readonly Dictionary<PersuasionOptionArgs, float>
-        ActiveBanditPersuasionChances =
-            new Dictionary<PersuasionOptionArgs, float>();
     private void OnSessionLaunched(CampaignGameStarter starter)
     {
         starter.AddDialogLine(
-        "bb_prisoner_start",
-        "start",
-        "bb_prisoner_choices",
-        "{=bb_prisoner_start}What do you want from me? " +
-        "You've already taken my freedom.",
-        CheckPrisonerStart,
-        null,
-        DialoguePriority);
+            "bb_prisoner_start",
+            "start",
+            "bb_prisoner_choices",
+            "{=bb_prisoner_start}What do you want from me? " +
+            "You've already taken my freedom.",
+            CheckPrisonerStart,
+            null,
+            DialoguePriority);
+
         BanditLog.Log("[PrisonerStart] Dialogue line registered.");
+
         starter.AddDialogLine(
             "bb_prisoner_intro",
             "lord_pretalk",
@@ -706,6 +793,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             null,
             null,
             DialoguePriority);
+
         RegisterBanditPersuasionLines(starter);
 
         starter.AddPlayerLine(
@@ -786,8 +874,6 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         return HasCompanionSlot();
     }
 
-
-
     private bool CanOfferNormalRecruitment()
     {
         Hero hero = Hero.OneToOneConversationHero;
@@ -814,7 +900,6 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             out gold,
             out townId);
     }
-
 
     private bool CanQueueRelease()
     {
@@ -869,8 +954,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             InformationManager.DisplayMessage(
                 new InformationMessage(
                     BBText.S(
-    "bb_prisoner_release_failed",
-    "The prisoner could not be released."),
+                        "bb_prisoner_release_failed",
+                        "The prisoner could not be released."),
                     Color.FromUint(0xFF8800FF)));
 
             return;
@@ -899,10 +984,11 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         InformationManager.DisplayMessage(
             new InformationMessage(
                 BBText.S(
-    "bb_prisoner_release_success",
-    "The bandit leader has been released."),
+                    "bb_prisoner_release_success",
+                    "The bandit leader has been released."),
                 Color.FromUint(0xFF66CC66)));
     }
+
     private void OnTick(float dt)
     {
         if (_pendingRecruitIds.Count == 0 &&
@@ -1027,6 +1113,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         }
     }
 }
+
 [HarmonyPatch(
     typeof(DefaultPersuasionModel),
     nameof(DefaultPersuasionModel.GetChances))]

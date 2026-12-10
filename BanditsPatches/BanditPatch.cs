@@ -877,7 +877,6 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             CleanupBanditLeaders();
             RemoveStrayBanditHeroes();
             RepairOrphanedPrisoners();
-            CleanupEmptyBanditParties();
         }
         catch { }
     }
@@ -1082,7 +1081,6 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 
 
         RepairOrphanedPrisoners();
-        CleanupEmptyBanditParties();
         BackfillLeaders(20);
     }
 

@@ -36,6 +36,9 @@ namespace BetterBandits
         {
             if (p == null || !p.IsActive || p == MobileParty.MainParty) return false;
 
+            // Never select a Fourberie follower for party-cap removal.
+            if (!CanRemoveWithFourberie(p)) return false;
+
             // Wanted parties must not be removed by the party cap.
             if (BanditBountyBehavior.IsWantedParty(p)) return false;
 
@@ -71,6 +74,73 @@ namespace BetterBandits
                 && p.MapFaction.StringId.ToLower() == "looters")
                 return true;
             return p.StringId != null && p.StringId.ToLower().StartsWith("looter");
+        }
+
+        private static bool CanRemoveWithFourberie(MobileParty party)
+        {
+            if (party == null)
+                return false;
+
+            try
+            {
+                // Find Fourberie only if its assembly is already loaded.
+                Type fourberieType = null;
+
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    fourberieType = assembly.GetType(
+                        "Fourberie.FourberieBehavior",
+                        false);
+
+                    if (fourberieType != null)
+                        break;
+                }
+
+                // Fourberie is not loaded: keep the normal party cap behavior.
+                if (fourberieType == null)
+                    return true;
+
+                var field = fourberieType.GetField(
+                    "_banditsFollowers",
+                    System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic);
+
+                // Fourberie was found, but its followers cannot be checked safely.
+                // Do not delete the party.
+                if (field == null)
+                {
+                    Log("Fourberie detected, but _banditsFollowers was not found. Party removal skipped.");
+                    return false;
+                }
+
+                var followers = field.GetValue(null)
+                    as System.Collections.IEnumerable;
+
+                // The list may not be initialized yet.
+                if (followers == null)
+                {
+                    Log("Fourberie followers are unavailable. Party removal skipped.");
+                    return false;
+                }
+
+                foreach (object follower in followers)
+                {
+                    if (ReferenceEquals(follower, party))
+                    {
+                        Log("Fourberie follower protected: " + party.StringId);
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // If the compatibility check fails, do not risk deleting the party.
+                Log("Fourberie compatibility check failed: " + ex.Message);
+                return false;
+            }
         }
         private void OnDailyTick()
         {
@@ -150,6 +220,14 @@ namespace BetterBandits
                     .Take(MaxRemovalsPerDay))
                 {
                     var party = kv.Key;
+
+                    // Recheck in case the party became a Fourberie follower.
+                    if (!CanRemoveWithFourberie(party))
+                    {
+                        Log("skipped protected Fourberie party: " + party.StringId);
+                        continue;
+                    }
+
                     // Recheck in case the party became wanted after the removal list was built.
                     if (BanditBountyBehavior.IsWantedParty(party))
                     {

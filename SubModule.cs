@@ -1,4 +1,5 @@
 ﻿
+using Bannerlord.UIExtenderEx;
 using HarmonyLib;
 using System;
 using TaleWorlds.CampaignSystem;
@@ -13,12 +14,14 @@ namespace BetterBandits
     {
         private static readonly Harmony HarmonyInstance =
             new Harmony("mod.BetterBanditsPlus");
-
+        private static readonly UIExtender ArmyUIExtender =
+    UIExtender.Create("BetterBanditsPlus.IndependentArmy");
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-
-            HarmonyInstance.PatchAll(typeof(SubModule).Assembly);
+            ArmyUIExtender.Register(typeof(SubModule).Assembly);
+            ArmyUIExtender.Enable();
+            HarmonyInstance.PatchAll(typeof(SubModule).Assembly); BanditRaidRecruitScoringPatch.Apply(HarmonyInstance);
             BanditEncounterDialoguePatch.Apply(HarmonyInstance);
             BanditLog.Log("=== BetterBanditsPlus loaded; Harmony patches applied. ===");
             // Must run before the game reads ModuleData, which happens before the main menu.
@@ -54,6 +57,7 @@ namespace BetterBandits
 
             if (gameStarter is CampaignGameStarter campaignStarter)
             {
+                ArmyDiagnostics.Dump();
                 campaignStarter.AddBehavior(new BanditMergeBehavior());
                 campaignStarter.AddBehavior(new BanditLeaderBehavior());
                 campaignStarter.AddBehavior(new BanditEquipmentBehavior());
@@ -65,6 +69,7 @@ namespace BetterBandits
                 campaignStarter.AddBehavior(new BanditUpgradeFilterBehavior());
                 campaignStarter.AddBehavior(new BanditExecutionGroundBehavior());
                 campaignStarter.AddBehavior(new BanditPrisonerDialogueBehavior());
+                campaignStarter.AddBehavior(new BanditFollowerTrialBehavior());
 
                 if (XmlLoader.IsModuleEnabled("NavalDLC"))
                 {
