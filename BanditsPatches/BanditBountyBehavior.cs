@@ -19,7 +19,13 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     private Dictionary<string, bool> _partyBounties = new Dictionary<string, bool>();
     private CampaignTime _nextBountyCheckTime = CampaignTime.Zero;
     private const float NearbyRangeMax = 80f;
+    // Companion StringId -> gold needed to clear the bounty.
+    private Dictionary<string, int> _recruitFineGold =
+        new Dictionary<string, int>();
 
+    // Companion StringId -> assigned bounty town StringId.
+    private Dictionary<string, string> _recruitFineTown =
+        new Dictionary<string, string>();
     private const int MinWantedTroops = 10;          // الحد الأدنى لحجم الباونتي (ثابت لكل الكلانات)
     private const int MaxWantedTroops = 9999;         // الحد الأقصى الأساسي (بدون تير)
     private const int ReferenceBanditTroops = 9999;  // عدد الجنود المرجعي لحساب الكثافة
@@ -93,6 +99,19 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         dataStore.SyncData("BetterBandits_WantedLeaderByParty", ref _wantedLeaderByParty);
         dataStore.SyncData("BetterBandits_SaleGold", ref _saleGold);
         dataStore.SyncData("BetterBandits_SaleItems", ref _saleItems);
+        dataStore.SyncData(
+        "BetterBandits_RecruitFineGold",
+        ref _recruitFineGold);
+
+            dataStore.SyncData(
+                "BetterBandits_RecruitFineTown",
+                ref _recruitFineTown);
+
+        if (_recruitFineGold == null)
+            _recruitFineGold = new Dictionary<string, int>();
+
+        if (_recruitFineTown == null)
+            _recruitFineTown = new Dictionary<string, string>();
         if (_wantedLeaderByParty == null) _wantedLeaderByParty = new Dictionary<string, string>();
         if (_saleGold == null) _saleGold = new Dictionary<string, int>();
         if (_saleItems == null) _saleItems = new Dictionary<string, string>();
@@ -326,6 +345,8 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         foreach (var kv in _bountyTownByParty)
             if (kv.Key != exceptPartyId && kv.Value == sid) return true;
         foreach (var v in _saleTownByHero.Values)
+            if (v == sid) return true;
+        foreach (var v in _recruitFineTown.Values)
             if (v == sid) return true;
         return false;
     }
@@ -1160,6 +1181,46 @@ public class BanditBountyBehavior : CampaignBehaviorBase
                     GameMenu.SwitchToMenu(id);
                 },
                 false, 4);
+            starter.AddGameMenuOption(
+    id,
+    "bb_pay_recruit_fine",
+    "{=bb_pay_recruit_fine}Pay {BB_GOLD}{GOLD_ICON} to clear {BB_HERO}'s bounty",
+    args =>
+    {
+        string heroId = FindRecruitFineHere();
+
+        if (heroId == null)
+            return false;
+
+        Hero companion = Hero.FindFirst(
+            h => h != null && h.StringId == heroId);
+
+        if (companion == null)
+            return false;
+
+        args.optionLeaveType = GameMenuOption.LeaveType.Trade;
+
+        MBTextManager.SetTextVariable(
+            "BB_HERO",
+            companion.Name != null
+                ? companion.Name.ToString()
+                : "Companion");
+
+        MBTextManager.SetTextVariable(
+            "BB_GOLD",
+            _recruitFineGold[heroId]);
+
+        return true;
+    },
+    args =>
+    {
+        string heroId = FindRecruitFineHere();
+        PayRecruitFine(heroId);
+
+        GameMenu.SwitchToMenu(id);
+    },
+    false,
+    5);
         }
     }
 
@@ -1288,7 +1349,271 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     {
         return party != null && party.StringId != null && _partyBounties.ContainsKey(party.StringId);
     }
+    public bool TryGetRecruitBounty(
+        Hero leader,
+        out int gold,
+        out string townId)
+    {
+        gold = 0;
+        townId = null;
 
+        if (leader == null ||
+            string.IsNullOrEmpty(leader.StringId))
+        {
+            return false;
+        }
+
+        string id = leader.StringId;
+
+        if (!_saleGold.TryGetValue(id, out int amount) ||
+            amount < 0)
+        {
+            return false;
+        }
+
+        if (!_saleTownByHero.TryGetValue(id, out string assignedTown) ||
+            string.IsNullOrEmpty(assignedTown))
+        {
+            return false;
+        }
+
+        Settlement town =
+            TaleWorlds.ObjectSystem.MBObjectManager.Instance
+                .GetObject<Settlement>(assignedTown);
+
+        if (town == null || !town.IsTown)
+            return false;
+
+        gold = amount;
+        townId = assignedTown;
+        return true;
+    }
+
+    public bool TryMoveClaimToRecruitFine(
+        Hero original,
+        Hero companion)
+    {
+        if (original == null ||
+            companion == null ||
+            string.IsNullOrEmpty(companion.StringId))
+        {
+            return false;
+        }
+
+        if (!TryGetRecruitBounty(
+                original,
+                out int gold,
+                out string townId))
+        {
+            return false;
+        }
+
+        string newId = companion.StringId;
+
+        if (_recruitFineGold.ContainsKey(newId) ||
+            _recruitFineTown.ContainsKey(newId))
+        {
+            return false;
+        }
+
+        // The old sale gold is removed before the original is deleted,
+        // so the daily bounty check cannot turn it into a death claim.
+        _recruitFineGold[newId] = gold;
+        _recruitFineTown[newId] = townId;
+        _saleGold.Remove(original.StringId);
+
+        return true;
+    }
+
+    public void RollBackRecruitFine(
+        Hero original,
+        Hero companion)
+    {
+        if (original == null ||
+            companion == null ||
+            string.IsNullOrEmpty(original.StringId) ||
+            string.IsNullOrEmpty(companion.StringId))
+        {
+            return;
+        }
+
+        string newId = companion.StringId;
+
+        if (_recruitFineGold.TryGetValue(newId, out int gold))
+        {
+            // Do not overwrite an existing claim.
+            if (!_saleGold.ContainsKey(original.StringId))
+                _saleGold[original.StringId] = gold;
+        }
+
+        _recruitFineGold.Remove(newId);
+        _recruitFineTown.Remove(newId);
+    }
+
+    public void CompleteRecruitFine(Hero original)
+    {
+        if (original == null ||
+            string.IsNullOrEmpty(original.StringId))
+        {
+            return;
+        }
+
+        string id = original.StringId;
+
+        // No bounty items, relief, or gold are awarded for recruitment.
+        _saleGold.Remove(id);
+        _saleItems.Remove(id);
+        _saleRelief.Remove(id);
+        _saleTownByHero.Remove(id);
+    }
+
+    public void CancelClaimAfterRelease(Hero leader)
+    {
+        if (leader == null ||
+            string.IsNullOrEmpty(leader.StringId))
+        {
+            return;
+        }
+
+        string id = leader.StringId;
+
+        _saleGold.Remove(id);
+        _saleItems.Remove(id);
+        _saleRelief.Remove(id);
+
+        string townId;
+        _saleTownByHero.TryGetValue(id, out townId);
+        _saleTownByHero.Remove(id);
+
+        if (!string.IsNullOrEmpty(townId))
+        {
+            Settlement town =
+                TaleWorlds.ObjectSystem.MBObjectManager.Instance
+                    .GetObject<Settlement>(townId);
+
+            if (town != null &&
+                !IsSettlementNeeded(town, null) &&
+                Campaign.Current.VisualTrackerManager.CheckTracked(town))
+            {
+                Campaign.Current.VisualTrackerManager.RemoveTrackedObject(town);
+            }
+        }
+        var activePartyIds = _wantedLeaderByParty
+    .Where(x => x.Value == id)
+    .Select(x => x.Key)
+    .ToList();
+
+        foreach (string partyId in activePartyIds)
+        {
+            CancelBounty(partyId, BountyEnd.Escaped);
+        }
+    }
+
+    private string FindRecruitFineHere()
+    {
+        Settlement here = Settlement.CurrentSettlement;
+
+        if (here == null || !here.IsTown)
+            return null;
+
+        foreach (var entry in _recruitFineTown)
+        {
+            if (entry.Value != here.StringId)
+                continue;
+
+            if (!_recruitFineGold.ContainsKey(entry.Key))
+                continue;
+
+            return entry.Key;
+        }
+
+        return null;
+    }
+
+    private void PayRecruitFine(string heroId)
+    {
+        if (string.IsNullOrEmpty(heroId))
+            return;
+
+        Settlement here = Settlement.CurrentSettlement;
+
+        if (here == null ||
+            !here.IsTown ||
+            !_recruitFineTown.TryGetValue(heroId, out string townId) ||
+            townId != here.StringId ||
+            !_recruitFineGold.TryGetValue(heroId, out int gold) ||
+            gold < 0 ||
+            Hero.MainHero == null)
+        {
+            return;
+        }
+
+        if (Hero.MainHero.Gold < gold)
+        {
+            InformationManager.DisplayMessage(new InformationMessage(
+                BBText.S(
+                    "bb_recruit_fine_not_enough",
+                    "You do not have enough gold to pay this bounty."),
+                Color.FromUint(0xFF8800FF)));
+
+            return;
+        }
+
+        Hero companion = Hero.FindFirst(
+            h => h != null && h.StringId == heroId);
+
+        if (companion == null)
+        {
+            BanditLog.Log(
+                "[RecruitFine] Companion not found: " + heroId);
+            return;
+        }
+
+        Hero.MainHero.ChangeHeroGold(-gold);
+
+        _recruitFineGold.Remove(heroId);
+        _recruitFineTown.Remove(heroId);
+
+        RemoveWantedTag(companion);
+
+        if (!IsSettlementNeeded(here, null) &&
+            Campaign.Current.VisualTrackerManager.CheckTracked(here))
+        {
+            Campaign.Current.VisualTrackerManager.RemoveTrackedObject(here);
+        }
+
+        InformationManager.DisplayMessage(new InformationMessage(
+            BBText.S(
+                "bb_recruit_fine_paid",
+                "The bounty on {NAME} has been cleared for {GOLD} denars.",
+                ("NAME", companion.Name.ToString()),
+                ("GOLD", gold.ToString())),
+            Color.FromUint(0xFF66CC66)));
+    }
+
+    private static void RemoveWantedTag(Hero hero)
+    {
+        if (hero == null || hero.Name == null)
+            return;
+
+        string prefix = BBText.S("bb_wanted_tag", "[WANTED]") + " ";
+
+        string fullName = hero.Name.ToString();
+
+        string firstName = hero.FirstName != null
+            ? hero.FirstName.ToString()
+            : fullName;
+
+        if (fullName.StartsWith(prefix, StringComparison.Ordinal))
+            fullName = fullName.Substring(prefix.Length);
+
+        if (firstName.StartsWith(prefix, StringComparison.Ordinal))
+            firstName = firstName.Substring(prefix.Length);
+
+        hero.SetName(
+            new TextObject("{=!}" + fullName),
+            new TextObject("{=!}" + firstName));
+    }
     private static float GetBountyItemChance()
     {
         switch (BetterBanditsSettings.Instance.GetDifficulty())

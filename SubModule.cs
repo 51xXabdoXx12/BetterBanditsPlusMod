@@ -64,6 +64,8 @@ namespace BetterBandits
                 campaignStarter.AddBehavior(new AmbusherSpawnBehavior()); 
                 campaignStarter.AddBehavior(new BanditUpgradeFilterBehavior());
                 campaignStarter.AddBehavior(new BanditExecutionGroundBehavior());
+                campaignStarter.AddBehavior(new BanditPrisonerDialogueBehavior());
+
                 if (XmlLoader.IsModuleEnabled("NavalDLC"))
                 {
                     campaignStarter.AddBehavior(new NavalBanditShipsBehavior());

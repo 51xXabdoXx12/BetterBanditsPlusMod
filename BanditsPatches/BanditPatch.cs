@@ -113,6 +113,239 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         CampaignEvents.HeroPrisonerTaken
     .AddNonSerializedListener(this, OnDefeatedLeaderTakenPrisoner);
     }
+
+    public bool TryRecruitPrisonerAsCompanion(Hero original)
+    {
+        Hero companion = null;
+        bool bountyMoved = false;
+
+        BanditBountyBehavior bounty = BanditBountyBehavior.Current;
+
+        try
+        {
+            if (original == null ||
+                !original.IsAlive ||
+                !original.IsPrisoner ||
+                original.PartyBelongedToAsPrisoner != PartyBase.MainParty ||
+                !_banditLeaders.Contains(original))
+            {
+                BanditLog.Log("[Recruit] Original prisoner is no longer valid.");
+                return false;
+            }
+
+            if (Clan.PlayerClan == null ||
+                MobileParty.MainParty == null ||
+                Clan.PlayerClan.Companions.Count >= Clan.PlayerClan.CompanionLimit)
+            {
+                BanditLog.Log("[Recruit] No companion slot is available.");
+                return false;
+            }
+
+            if (bounty == null)
+            {
+                BanditLog.Log("[Recruit] Bounty behavior unavailable.");
+                return false;
+            }
+
+            bool wanted = BanditBountyBehavior.IsWantedLeader(original);
+
+            if (wanted)
+            {
+                int gold;
+                string townId;
+
+                if (!bounty.TryGetRecruitBounty(original, out gold, out townId))
+                {
+                    BanditLog.Log("[Recruit] Wanted bounty is not ready.");
+                    return false;
+                }
+            }
+
+            WandererSnapshot snap = TakeSnapshot(original);
+
+            var templates = Game.Current.ObjectManager
+                .GetObjectTypeList<CharacterObject>()
+                .Where(c =>
+                    c != null &&
+                    c.Occupation == Occupation.Wanderer &&
+                    c.HeroObject == null &&
+                    c.IsFemale == snap.Female)
+                .ToList();
+
+            if (templates.Count == 0)
+            {
+                BanditLog.Log("[Recruit] No matching wanderer template.");
+                return false;
+            }
+
+            var sameCulture = templates
+                .Where(c => c.Culture == snap.Culture)
+                .ToList();
+
+            var pool = sameCulture.Count > 0 ? sameCulture : templates;
+
+            CharacterObject template =
+                pool[MBRandom.RandomInt(0, pool.Count)];
+
+            companion = HeroCreator.CreateSpecialHero(
+                template,
+                null,
+                null,
+                null,
+                snap.Age);
+
+            if (companion == null)
+            {
+                BanditLog.Log("[Recruit] CreateSpecialHero returned null.");
+                return false;
+            }
+
+            string name = snap.Name;
+
+            companion.SetName(
+                new TextObject("{=!}" + name),
+                new TextObject("{=!}" + name));
+
+            companion.Weight = snap.Weight;
+            companion.Build = snap.Build;
+
+            foreach (var skill in snap.Skills)
+            {
+                companion.HeroDeveloper.SetInitialSkillLevel(
+                    skill.Key,
+                    skill.Value);
+            }
+
+            ApplyGear(companion, snap.Gear);
+            BanditLeaderBuilder.ApplyCivilianEquipment(
+                companion,
+                snap.Culture);
+
+            ApplyFace(companion, snap);
+            MarkKnownToPlayer(companion);
+
+            companion.ChangeState(Hero.CharacterStates.Active);
+
+            AddCompanionAction.Apply(Clan.PlayerClan, companion);
+            AddHeroToPartyAction.Apply(
+                companion,
+                MobileParty.MainParty,
+                false);
+
+            if (companion.CompanionOf != Clan.PlayerClan ||
+                companion.PartyBelongedTo != MobileParty.MainParty)
+            {
+                throw new InvalidOperationException(
+                    "Companion was not added to the player's clan and party.");
+            }
+
+            if (wanted)
+            {
+                if (!bounty.TryMoveClaimToRecruitFine(
+                        original,
+                        companion))
+                {
+                    throw new InvalidOperationException(
+                        "Could not move bounty to companion fine.");
+                }
+
+                bountyMoved = true;
+            }
+
+            // KillCharacterAction handles the captive's removal.
+            // The bounty claim has already been moved before this call.
+            KillCharacterAction.ApplyByRemove(original, false);
+
+            if (!original.IsDead)
+            {
+                throw new InvalidOperationException(
+                    "Original leader removal was not confirmed.");
+            }
+
+            _banditLeaders.Remove(original);
+            _pendingDefeatedLeaders.Remove(original);
+
+            if (wanted)
+                bounty.CompleteRecruitFine(original);
+
+            BanditLog.Log(
+                "[Recruit] " + original.StringId +
+                " became companion " + companion.StringId);
+
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    wanted
+                        ? BBText.S(
+                            "bb_recruit_wanted_success",
+                            "{NAME} joined your party. Pay the bounty in the assigned town to clear the charges.",
+                            ("NAME", companion.Name.ToString()))
+                        : BBText.S(
+                            "bb_recruit_success",
+                            "{NAME} joined your party.",
+                            ("NAME", companion.Name.ToString())),
+                    TaleWorlds.Library.Color.FromUint(0xFF66CC66)));
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log("[Recruit] Failed: " + e);
+
+            // If removal already succeeded, do not roll back into a dead prisoner.
+            if (original != null && original.IsDead)
+            {
+                _banditLeaders.Remove(original);
+                _pendingDefeatedLeaders.Remove(original);
+
+                if (bountyMoved && bounty != null)
+                    bounty.CompleteRecruitFine(original);
+
+                BanditLog.Log(
+                    "[Recruit] Original is dead after an error. " +
+                    "Check the companion and bounty state.");
+
+                return companion != null &&
+                       companion.CompanionOf == Clan.PlayerClan &&
+                       companion.PartyBelongedTo == MobileParty.MainParty;
+            }
+
+            if (bountyMoved && bounty != null)
+            {
+                try
+                {
+                    bounty.RollBackRecruitFine(original, companion);
+                }
+                catch (Exception rollbackError)
+                {
+                    BanditLog.Log(
+                        "[Recruit] Bounty rollback failed: " + rollbackError);
+                }
+            }
+
+            if (companion != null && companion.IsAlive)
+            {
+                try
+                {
+                    if (companion.CompanionOf == Clan.PlayerClan)
+                    {
+                        RemoveCompanionAction.ApplyAfterQuest(
+                            Clan.PlayerClan,
+                            companion);
+                    }
+
+                    if (companion.IsAlive)
+                        KillCharacterAction.ApplyByRemove(companion, false);
+                }
+                catch (Exception cleanupError)
+                {
+                    BanditLog.Log(
+                        "[Recruit] Companion cleanup failed: " + cleanupError);
+                }
+            }
+
+            return false;
+        }
+    }
     private void ProcessPendingDefeatedLeaders()
     {
         if (_pendingDefeatedLeaders == null ||
@@ -334,8 +567,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 
     private void OnHourlyTick()
     {
-        ProcessPendingWanderers();
-        ProcessPendingDefeatedLeaders();
+        // Old automatic wanderer conversion is disabled.
         BackfillLeaders(3);
     }
 
@@ -370,8 +602,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         if (mapEvent == null) return;
 
         // 1) جديد: قائد مهزوم ومصاب قد يصير wanderer
-        try { TryWanderersFromDefeatedLeaders(mapEvent); }
-        catch (System.Exception e) { BanditLog.Log("[Wanderer] defeat check failed: " + e.Message); }
+
 
         // 2) تنظيف قديم: القادة الأسرى عند أطراف غير اللاعب يُحذفون (بلا قرعة تحويل)
         var allParties = mapEvent.AttackerSide.Parties
@@ -434,7 +665,6 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             }
         }
 
-        ProcessPendingWanderers();
     }
 
     private void TryWanderersFromDefeatedLeaders(MapEvent mapEvent)
@@ -882,7 +1112,18 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     {
         return hero != null && _banditLeaders.Contains(hero);
     }
-
+    // true إذا النص يذكر اسم قائد من قادة المود
+    public bool MentionsTrackedLeader(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        foreach (Hero h in _banditLeaders.ToList())
+        {
+            if (h == null || h.Name == null) continue;
+            string n = h.Name.ToString();
+            if (!string.IsNullOrEmpty(n) && text.Contains(n)) return true;
+        }
+        return false;
+    }
     private static readonly string[] LooterMixTypes =
     {
     "looter_trained_1", "looter_trained_2", "looter_trained_3",
@@ -1684,9 +1925,54 @@ namespace BetterBandits
 
                 return false;
             }
+
+        }
+
+    }
+
+}
+
+
+namespace BetterBandits
+{
+    [HarmonyPatch(typeof(InformationManager), nameof(InformationManager.DisplayMessage))]
+    public static class BanditPrisonerNoticePatch
+    {
+        public static bool Prefix(InformationMessage message)
+        {
+            try
+            {
+                string text = ReadText(message);
+                if (!string.IsNullOrEmpty(text) && text.Contains("taken prisoner")
+                    && BanditLeaderBehavior.Current != null
+                    && BanditLeaderBehavior.Current.MentionsTrackedLeader(text))
+                    return false;
+            }
+            catch { }
+            return true;
+        }
+
+        // يقرأ النص من الرسالة بالانعكاس، لأن اسم الخاصية يختلف بين النسخ
+        private static string ReadText(object msg)
+        {
+            if (msg == null) return null;
+            var t = msg.GetType();
+            var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (string name in new[] { "Information", "Text", "Message" })
+            {
+                var p = t.GetProperty(name, flags);
+                if (p != null && p.PropertyType == typeof(string))
+                    return p.GetValue(msg, null) as string;
+
+                var f = t.GetField(name, flags);
+                if (f != null && f.FieldType == typeof(string))
+                    return f.GetValue(msg) as string;
+            }
+            return null;
         }
     }
 }
+
 namespace BetterBandits
 {
     using System;
@@ -1775,13 +2061,11 @@ namespace BetterBandits
                 MobileParty party = MobileParty.ConversationParty;
                 Hero hero = Hero.OneToOneConversationHero;
 
-                // Only our custom hero-led bandit parties.
-                if (party == null ||
-                    !(party.PartyComponent is HeroBanditPartyComponent) ||
-                    !party.IsBandit ||
-                    hero == null ||
+                // فقط الهيرو الموجود في _banditLeaders
+                if (hero == null ||
                     hero.IsPrisoner ||
-                    !ReferenceEquals(party.LeaderHero, hero))
+                    BanditLeaderBehavior.Current == null ||
+                    !BanditLeaderBehavior.Current.IsTrackedLeader(hero))
                 {
                     return true;
                 }

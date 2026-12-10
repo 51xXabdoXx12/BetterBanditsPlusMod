@@ -252,7 +252,87 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                 },
                 cancelled => { }));
     }
+    public void ShowPartyExecutionConfirmation(Hero hero, Action onExecuted)
+    {
+        try
+        {
+            // Includes the existing wanted-leader exclusion.
+            if (!IsValidCandidate(hero))
+            {
+                InformationManager.DisplayMessage(
+                    new InformationMessage(
+                        "This prisoner cannot be executed through this option.",
+                        Color.FromUint(0xFFFF0000)));
 
+                return;
+            }
+
+            string name = hero.Name != null
+                ? hero.Name.ToString()
+                : "?";
+
+            InformationManager.ShowInquiry(
+                new InquiryData(
+                    "Execute Bandit Leader",
+                    "Execute " + name + " with your party?",
+                    true,
+                    true,
+                    "Execute",
+                    "Cancel",
+                    () =>
+                    {
+                        try
+                        {
+                            // Recheck after the confirmation window.
+                            if (!IsValidCandidate(hero))
+                                return;
+
+                            // Protect this particular scene callback from
+                            // accidentally executing twice.
+                            bool callbackUsed = false;
+
+                            MBInformationManager.ShowSceneNotification(
+                                HeroExecutionSceneNotificationData
+                                    .CreateForPlayerExecutingHero(
+                                        hero,
+                                        () =>
+                                        {
+                                            if (callbackUsed)
+                                                return;
+
+                                            callbackUsed = true;
+
+                                            // The existing method rechecks the
+                                            // prisoner and awards the party reward.
+                                            ExecuteAfterConfirmation(hero, true);
+                                            if (hero.IsDead && onExecuted != null)
+                                                onExecuted();
+                                        }));
+                        }
+                        catch (Exception e)
+                        {
+                            BanditLog.Log(
+                                "[PartyExecution] scene failed: " + e);
+
+                            InformationManager.DisplayMessage(
+                                new InformationMessage(
+                                    "The execution scene could not be opened.",
+                                    Color.FromUint(0xFFFF0000)));
+                        }
+                    },
+                    () => { }));
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[PartyExecution] confirmation failed: " + e);
+
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    "The execution confirmation could not be opened.",
+                    Color.FromUint(0xFFFF0000)));
+        }
+    }
     private void ShowExecutionScene(Hero hero)
     {
         try
@@ -374,7 +454,11 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
         BanditLog.Log("[ExecutionDiag] report shown as message.");
     }
-    private void ExecuteAfterConfirmation(Hero hero)
+    private static int GetPartyExecutionReward(int cityReward)
+    {
+        return Math.Max(0, cityReward / 4);
+    }
+    private void ExecuteAfterConfirmation(Hero hero, bool fromParty = false)
     {
         try
         {
@@ -387,7 +471,8 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                 : "?";
 
             int influence = GetInfluenceReward(hero);
-
+            if (fromParty)
+                influence = GetPartyExecutionReward(influence);
             // The kill happens after the scene's action is confirmed.
             KillCharacterAction.ApplyByExecution(
                 hero,
@@ -402,10 +487,12 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                     hero.StringId);
                 return;
             }
-            _executionMenuRefreshPending = true;
+            if (!fromParty)
+                _executionMenuRefreshPending = true;
             BanditLog.Log("[Execution] confirmed dead: " + hero.StringId);
             int renown = RollRenownReward(hero);
-
+            if (fromParty)
+                renown = GetPartyExecutionReward(renown);
             GainRenownAction.Apply(Hero.MainHero, renown, false);
 
             if (Clan.PlayerClan != null)
@@ -422,16 +509,32 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                     "bb_exec_no_clan",
                     "Influence was not awarded because you have no clan.");
 
-            _executionReports.Add(
-                BBText.S(
-                    "bb_exec_report",
-                    "{HERO} was executed before the townsfolk.\n\n" +
-                    "Rewards:\n" +
-                    "+{RENOWN} Renown\n" +
-                    "{INFLUENCE}",
-                    ("HERO", name),
-                    ("RENOWN", renown.ToString()),
-                    ("INFLUENCE", influenceText)));
+            if (fromParty)
+            {
+                _executionReports.Add(
+                    BBText.S(
+                        "bb_exec_party_report",
+                        "{HERO} was executed by your party.\n\n" +
+                        "Rewards:\n" +
+                        "+{RENOWN} Renown\n" +
+                        "{INFLUENCE}",
+                        ("HERO", name),
+                        ("RENOWN", renown.ToString()),
+                        ("INFLUENCE", influenceText)));
+            }
+            else
+            {
+                _executionReports.Add(
+                    BBText.S(
+                        "bb_exec_report",
+                        "{HERO} was executed before the townsfolk.\n\n" +
+                        "Rewards:\n" +
+                        "+{RENOWN} Renown\n" +
+                        "{INFLUENCE}",
+                        ("HERO", name),
+                        ("RENOWN", renown.ToString()),
+                        ("INFLUENCE", influenceText)));
+            }
 
             BanditLog.Log(
                 "[Execution] " + name +

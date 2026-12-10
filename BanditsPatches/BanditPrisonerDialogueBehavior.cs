@@ -1,0 +1,1061 @@
+﻿using BetterBandits;
+using HarmonyLib;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Conversation;
+using TaleWorlds.CampaignSystem.Conversation.Persuasion;
+using TaleWorlds.CampaignSystem.Encounters;
+using TaleWorlds.CampaignSystem.GameComponents;
+using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.Core;
+using TaleWorlds.Library;
+using TaleWorlds.Localization;
+
+public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
+{
+    private const int DialoguePriority = 1000;
+
+    // StringIds of leaders who already had their one chance.
+    private List<string> _attemptedLeaderIds = new List<string>();
+
+    // These actions wait until the player returns to the map.
+    private List<string> _pendingRecruitIds = new List<string>();
+    private List<string> _pendingReleaseIds = new List<string>();
+
+    // Used only while the current conversation is open.
+
+    public override void RegisterEvents()
+    {
+        CampaignEvents.OnSessionLaunchedEvent
+            .AddNonSerializedListener(this, OnSessionLaunched);
+
+        CampaignEvents.TickEvent
+            .AddNonSerializedListener(this, OnTick);
+    }
+
+    public override void SyncData(IDataStore dataStore)
+    {
+        dataStore.SyncData(
+            "BetterBandits_RecruitAttempts",
+            ref _attemptedLeaderIds);
+
+        dataStore.SyncData(
+            "BetterBandits_PendingRecruitments",
+            ref _pendingRecruitIds);
+
+        dataStore.SyncData(
+            "BetterBandits_PendingReleases",
+            ref _pendingReleaseIds);
+
+        if (_attemptedLeaderIds == null)
+            _attemptedLeaderIds = new List<string>();
+
+        if (_pendingRecruitIds == null)
+            _pendingRecruitIds = new List<string>();
+
+        if (_pendingReleaseIds == null)
+            _pendingReleaseIds = new List<string>();
+    }
+    private static string _lastPrisonerStartDiag;
+
+    private static bool CheckPrisonerStart()
+    {
+        try
+        {
+            Hero hero = Hero.OneToOneConversationHero;
+            BanditLeaderBehavior behavior = BanditLeaderBehavior.Current;
+
+            bool alive = hero != null && hero.IsAlive;
+            bool prisoner = hero != null && hero.IsPrisoner;
+
+            bool heldByPlayer =
+                hero != null &&
+                hero.PartyBelongedToAsPrisoner == PartyBase.MainParty;
+
+            bool tracked =
+                hero != null &&
+                behavior != null &&
+                behavior.IsTrackedLeader(hero);
+
+            bool result =
+                alive &&
+                prisoner &&
+                heldByPlayer &&
+                tracked;
+
+            string diag =
+                "hero=" + (hero != null ? hero.StringId : "null") +
+                ", context=" +
+                    (Campaign.Current != null
+                        ? Campaign.Current.CurrentConversationContext.ToString()
+                        : "null") +
+                ", alive=" + alive +
+                ", prisoner=" + prisoner +
+                ", heldByPlayer=" + heldByPlayer +
+                ", behavior=" + (behavior != null) +
+                ", tracked=" + tracked +
+                ", result=" + result;
+
+            // Avoid writing the same condition repeatedly.
+            if (_lastPrisonerStartDiag != diag)
+            {
+                _lastPrisonerStartDiag = diag;
+                BanditLog.Log("[PrisonerStart] " + diag);
+            }
+
+            return result;
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log("[PrisonerStart] Condition failed: " + e);
+            return false;
+        }
+    }
+    private void StartBanditPersuasion()
+    {
+        Hero hero = Hero.OneToOneConversationHero;
+
+        if (!CanAttempt(hero) ||
+            Campaign.Current == null ||
+            Campaign.Current.ConversationManager == null)
+        {
+            return;
+        }
+
+        // This implementation patches DefaultPersuasionModel specifically.
+        // Avoid silently showing the wrong probabilities with a replacement model.
+        if (Campaign.Current.Models.PersuasionModel == null ||
+            Campaign.Current.Models.PersuasionModel.GetType() !=
+                typeof(DefaultPersuasionModel))
+        {
+            BanditLog.Log(
+                "[BanditPersuasion] Unsupported persuasion model.");
+
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    "Bandit persuasion is unavailable with the current persuasion model.",
+                    Color.FromUint(0xFF8800FF)));
+
+            return;
+        }
+
+        if (ConversationManager.GetPersuasionIsActive())
+        {
+            BanditLog.Log(
+                "[BanditPersuasion] Another persuasion is already active.");
+            return;
+        }
+
+        bool wanted = BanditBountyBehavior.IsWantedLeader(hero);
+
+        if (wanted)
+        {
+            int gold;
+            string townId;
+
+            if (BanditBountyBehavior.Current == null ||
+                !BanditBountyBehavior.Current.TryGetRecruitBounty(
+                    hero,
+                    out gold,
+                    out townId))
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            _banditPersuasionOptions = new[]
+            {
+            new PersuasionOptionArgs(
+                DefaultSkills.Charm,
+                DefaultTraits.Mercy,
+                TraitEffect.Positive,
+                PersuasionArgumentStrength.Normal,
+                true,
+                new TextObject(
+                    "{=bb_persuasion_argument_1}" +
+                    "You have a chance to earn an honest name.")),
+
+            new PersuasionOptionArgs(
+                DefaultSkills.Roguery,
+                DefaultTraits.Calculating,
+                TraitEffect.Positive,
+                PersuasionArgumentStrength.Normal,
+                true,
+                new TextObject(
+                    "{=bb_persuasion_argument_2}" +
+                    "I know how people survive on the roads. Your skills need not go to waste.")),
+
+            new PersuasionOptionArgs(
+                DefaultSkills.Charm,
+                DefaultTraits.Honor,
+                TraitEffect.Positive,
+                PersuasionArgumentStrength.Normal,
+                true,
+                new TextObject(
+                    "{=bb_persuasion_argument_3}" +
+                    "Stand with me and you will have allies instead of enemies.")),
+
+            new PersuasionOptionArgs(
+                DefaultSkills.Roguery,
+                DefaultTraits.Calculating,
+                TraitEffect.Positive,
+                PersuasionArgumentStrength.Normal,
+                true,
+                new TextObject(
+                    "{=bb_persuasion_argument_4}" +
+                    "You know where this road ends. There is more to gain by joining me."))
+        };
+
+            ActiveBanditPersuasionOptions.Clear();
+            ActiveBanditPersuasionChances.Clear();
+
+            Hero player = Hero.MainHero;
+
+            if (player == null)
+            {
+                throw new InvalidOperationException(
+                    "The player hero is unavailable.");
+            }
+
+            int charm = Math.Max(
+                0,
+                Math.Min(300, player.GetSkillValue(DefaultSkills.Charm)));
+
+            int roguery = Math.Max(
+                0,
+                Math.Min(300, player.GetSkillValue(DefaultSkills.Roguery)));
+
+            float baseChance = wanted ? 0.10f : 0.05f;
+            float maxChance = wanted ? 0.70f : 0.65f;
+
+            for (int i = 0; i < _banditPersuasionOptions.Length; i++)
+            {
+                PersuasionOptionArgs option = _banditPersuasionOptions[i];
+
+                // Options 0 and 2 use Charm; options 1 and 3 use Roguery.
+                bool charmOption = i == 0 || i == 2;
+
+                float skillBonus = charmOption
+                    ? charm * 0.0012f + roguery * 0.0008f
+                    : roguery * 0.0012f + charm * 0.0008f;
+
+                // An additional random 0–10 percentage points per argument.
+                float randomBonus = MBRandom.RandomFloat * 0.10f;
+
+                float chance = baseChance + skillBonus + randomBonus;
+
+                chance = Math.Max(
+                    baseChance,
+                    Math.Min(maxChance, chance));
+
+                ActiveBanditPersuasionOptions.Add(option);
+                ActiveBanditPersuasionChances.Add(option, chance);
+
+                BanditLog.Log(
+                    "[BanditPersuasion] hero=" + hero.StringId +
+                    " option=" + (i + 1) +
+                    " chance=" + chance.ToString("0.000"));
+            }
+
+            ActiveBanditPersuasionIsWanted = wanted;
+            _banditPersuasionHeroId = hero.StringId;
+
+            // Three progress points.
+            // Normal success = 1, critical success = 2.
+            ConversationManager.StartPersuasion(
+                3f,
+                1f,
+                0f,
+                2f,
+                1f,
+                0f,
+                PersuasionDifficulty.Medium);
+
+            _banditPersuasionRunning = true;
+
+            // One complete persuasion session per leader.
+            if (!_attemptedLeaderIds.Contains(hero.StringId))
+                _attemptedLeaderIds.Add(hero.StringId);
+
+            // Clean up if the conversation is closed unexpectedly.
+            Campaign.Current.ConversationManager.ConversationEndOneShot +=
+                EndBanditPersuasion;
+
+            BanditLog.Log(
+                "[BanditPersuasion] Started for " +
+                hero.StringId +
+                ", wanted=" + wanted);
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[BanditPersuasion] Start failed: " + e);
+
+            EndBanditPersuasion();
+        }
+    }
+
+    private bool BanditOptionExists(int index)
+    {
+        return _banditPersuasionRunning &&
+               _banditPersuasionOptions != null &&
+               index >= 0 &&
+               index < _banditPersuasionOptions.Length &&
+               _banditPersuasionOptions[index] != null;
+    }
+
+    private bool BanditOptionClickable(
+        int index,
+        out TextObject hint)
+    {
+        hint = null;
+
+        if (!BanditOptionExists(index))
+            return false;
+
+        if (_banditPersuasionOptions[index].IsBlocked)
+        {
+            hint = new TextObject(
+                "{=bb_persuasion_used}This argument has already been used.");
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool SetBanditPersuasionReaction()
+    {
+        if (!_banditPersuasionRunning ||
+            !ConversationManager.GetPersuasionIsActive())
+        {
+            return false;
+        }
+
+        var last = ConversationManager
+            .GetPersuasionChosenOptions()
+            .LastOrDefault();
+
+        if (last == null)
+            return false;
+
+        string reaction;
+
+        switch (last.Item2)
+        {
+            case PersuasionOptionResult.CriticalSuccess:
+                reaction = "{=bb_persuasion_react_critical_success}" +
+                           "I cannot argue with that.";
+                break;
+
+            case PersuasionOptionResult.Success:
+                reaction = "{=bb_persuasion_react_success}" +
+                           "Perhaps there is truth in what you say.";
+                break;
+
+            case PersuasionOptionResult.CriticalFailure:
+                reaction = "{=bb_persuasion_react_critical_failure}" +
+                           "No. I have heard enough.";
+                break;
+
+            default:
+                reaction = "{=bb_persuasion_react_failure}" +
+                           "I am not convinced.";
+                break;
+        }
+
+        MBTextManager.SetTextVariable(
+            "BB_PERSUASION_REACTION",
+            new TextObject(reaction),
+            false);
+
+        return true;
+    }
+
+    private bool BanditPersuasionSucceeded()
+    {
+        return _banditPersuasionRunning &&
+               ConversationManager.GetPersuasionIsActive() &&
+               ConversationManager.GetPersuasionProgressSatisfied();
+    }
+
+    private bool BanditPersuasionFailed()
+    {
+        if (!_banditPersuasionRunning ||
+            !ConversationManager.GetPersuasionIsActive() ||
+            BanditPersuasionSucceeded())
+        {
+            return false;
+        }
+
+        var last = ConversationManager
+            .GetPersuasionChosenOptions()
+            .LastOrDefault();
+
+        if (last != null &&
+            last.Item2 == PersuasionOptionResult.CriticalFailure)
+        {
+            return true;
+        }
+
+        return _banditPersuasionOptions == null ||
+               _banditPersuasionOptions.All(
+                   option => option == null || option.IsBlocked);
+    }
+
+    private bool BanditPersuasionCanContinue()
+    {
+        return _banditPersuasionRunning &&
+               ConversationManager.GetPersuasionIsActive() &&
+               !BanditPersuasionSucceeded() &&
+               !BanditPersuasionFailed();
+    }
+
+    private void FinishSuccessfulBanditPersuasion()
+    {
+        string id = _banditPersuasionHeroId;
+        Hero hero = Hero.OneToOneConversationHero;
+
+        if (!string.IsNullOrEmpty(id) &&
+            hero != null &&
+            hero.StringId == id &&
+            IsHeldTrackedLeader(hero))
+        {
+            if (!_pendingRecruitIds.Contains(id))
+                _pendingRecruitIds.Add(id);
+
+            BanditLog.Log(
+                "[BanditPersuasion] Success; recruitment queued: " + id);
+        }
+        else
+        {
+            BanditLog.Log(
+                "[BanditPersuasion] Success, but prisoner is no longer valid.");
+        }
+
+        EndBanditPersuasion();
+    }
+
+    private void EndBanditPersuasion()
+    {
+        if (_banditPersuasionRunning)
+        {
+            if (ConversationManager.GetPersuasionIsActive())
+                ConversationManager.EndPersuasion();
+        }
+
+        _banditPersuasionRunning = false;
+        _banditPersuasionHeroId = null;
+        _banditPersuasionOptions = null;
+
+        ActiveBanditPersuasionOptions.Clear();
+        ActiveBanditPersuasionChances.Clear();
+        ActiveBanditPersuasionIsWanted = false;
+    }
+    private void RegisterBanditPersuasionLines(
+    CampaignGameStarter starter)
+    {
+        // Normal bandit leader.
+        starter.AddPlayerLine(
+            "bb_persuade_recruit_normal",
+            "bb_prisoner_choices",
+            "bb_persuasion_begin",
+            "{=bb_persuade_recruit_normal}" +
+            "You could leave this life behind and ride with me.",
+            CanOfferNormalRecruitment,
+            StartBanditPersuasion,
+            DialoguePriority);
+
+        // Wanted bandit leader.
+        starter.AddPlayerLine(
+            "bb_persuade_recruit_wanted",
+            "bb_prisoner_choices",
+            "bb_persuasion_begin",
+            "{=bb_persuade_recruit_wanted}" +
+            "Join me. I will pay your bounty and help you leave your crimes behind.",
+            CanOfferWantedRecruitment,
+            StartBanditPersuasion,
+            DialoguePriority);
+
+        // If starting the persuasion failed, return safely to the menu.
+        starter.AddDialogLine(
+            "bb_persuasion_begin_unavailable",
+            "bb_persuasion_begin",
+            "bb_prisoner_choices",
+            "{=bb_persuasion_begin_unavailable}" +
+            "We cannot discuss that right now.",
+            () => !_banditPersuasionRunning,
+            null,
+            DialoguePriority);
+
+        // First NPC response.
+        starter.AddDialogLine(
+            "bb_persuasion_begin_normal",
+            "bb_persuasion_begin",
+            "bb_persuasion_options",
+            "{=bb_persuasion_begin_normal}" +
+            "Why should I trust you? Give me a reason to follow you.",
+            () => _banditPersuasionRunning &&
+                  !ActiveBanditPersuasionIsWanted,
+            null,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_persuasion_begin_wanted",
+            "bb_persuasion_begin",
+            "bb_persuasion_options",
+            "{=bb_persuasion_begin_wanted}" +
+            "There is a price on my head. Why would you take that burden upon yourself?",
+            () => _banditPersuasionRunning &&
+                  ActiveBanditPersuasionIsWanted,
+            null,
+            DialoguePriority);
+
+        // Argument 1 — Charm.
+        starter.AddPlayerLine(
+            "bb_persuasion_argument_1",
+            "bb_persuasion_options",
+            "bb_persuasion_reaction",
+            "{=bb_persuasion_argument_1}" +
+            "You have a chance to earn an honest name.",
+            () => BanditOptionExists(0),
+            null,
+            DialoguePriority,
+            (out TextObject hint) => BanditOptionClickable(0, out hint),
+            () => _banditPersuasionOptions[0]);
+
+        // Argument 2 — Roguery.
+        starter.AddPlayerLine(
+            "bb_persuasion_argument_2",
+            "bb_persuasion_options",
+            "bb_persuasion_reaction",
+            "{=bb_persuasion_argument_2}" +
+            "I know how people survive on the roads. Your skills need not go to waste.",
+            () => BanditOptionExists(1),
+            null,
+            DialoguePriority,
+            (out TextObject hint) => BanditOptionClickable(1, out hint),
+            () => _banditPersuasionOptions[1]);
+
+        // Argument 3 — Charm.
+        starter.AddPlayerLine(
+            "bb_persuasion_argument_3",
+            "bb_persuasion_options",
+            "bb_persuasion_reaction",
+            "{=bb_persuasion_argument_3}" +
+            "Stand with me and you will have allies instead of enemies.",
+            () => BanditOptionExists(2),
+            null,
+            DialoguePriority,
+            (out TextObject hint) => BanditOptionClickable(2, out hint),
+            () => _banditPersuasionOptions[2]);
+
+        // Argument 4 — Roguery.
+        starter.AddPlayerLine(
+            "bb_persuasion_argument_4",
+            "bb_persuasion_options",
+            "bb_persuasion_reaction",
+            "{=bb_persuasion_argument_4}" +
+            "You know where this road ends. There is more to gain by joining me.",
+            () => BanditOptionExists(3),
+            null,
+            DialoguePriority,
+            (out TextObject hint) => BanditOptionClickable(3, out hint),
+            () => _banditPersuasionOptions[3]);
+
+        // Leaving the persuasion still consumes this leader's one attempt.
+        starter.AddPlayerLine(
+            "bb_persuasion_give_up",
+            "bb_persuasion_options",
+            "bb_persuasion_give_up_answer",
+            "{=bb_persuasion_give_up}I have nothing more to say.",
+            null,
+            EndBanditPersuasion,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_persuasion_give_up_answer",
+            "bb_persuasion_give_up_answer",
+            "bb_prisoner_choices",
+            "{=bb_persuasion_give_up_answer}Then we are done.",
+            null,
+            null,
+            DialoguePriority);
+
+        // NPC reacts to the last native persuasion roll.
+        starter.AddDialogLine(
+            "bb_persuasion_reaction",
+            "bb_persuasion_reaction",
+            "bb_persuasion_check",
+            "{=!}{BB_PERSUASION_REACTION}",
+            SetBanditPersuasionReaction,
+            null,
+            DialoguePriority);
+
+        // Success takes priority over failure.
+        starter.AddDialogLine(
+            "bb_persuasion_success",
+            "bb_persuasion_check",
+            "close_window",
+            "{=bb_persuasion_success}" +
+            "Very well. I will leave that life behind and ride with you.",
+            BanditPersuasionSucceeded,
+            FinishSuccessfulBanditPersuasion,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_persuasion_failed",
+            "bb_persuasion_check",
+            "bb_prisoner_choices",
+            "{=bb_persuasion_failed}" +
+            "No. You have not convinced me.",
+            BanditPersuasionFailed,
+            EndBanditPersuasion,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_persuasion_continue",
+            "bb_persuasion_check",
+            "bb_persuasion_options",
+            "{=bb_persuasion_continue}" +
+            "I am listening. What else do you have to say?",
+            BanditPersuasionCanContinue,
+            null,
+            DialoguePriority);
+    }
+    private PersuasionOptionArgs[] _banditPersuasionOptions;
+    private string _banditPersuasionHeroId;
+    private bool _banditPersuasionRunning;
+
+    // Used only to identify this mod's persuasion options in the
+    // scoped Harmony patch below.
+    internal static readonly HashSet<PersuasionOptionArgs>
+        ActiveBanditPersuasionOptions =
+            new HashSet<PersuasionOptionArgs>();
+
+    internal static bool ActiveBanditPersuasionIsWanted;
+    // One generated chance per option, stable for this persuasion session.
+    internal static readonly Dictionary<PersuasionOptionArgs, float>
+        ActiveBanditPersuasionChances =
+            new Dictionary<PersuasionOptionArgs, float>();
+    private void OnSessionLaunched(CampaignGameStarter starter)
+    {
+        starter.AddDialogLine(
+        "bb_prisoner_start",
+        "start",
+        "bb_prisoner_choices",
+        "{=bb_prisoner_start}What do you want from me? " +
+        "You've already taken my freedom.",
+        CheckPrisonerStart,
+        null,
+        DialoguePriority);
+        BanditLog.Log("[PrisonerStart] Dialogue line registered.");
+        starter.AddDialogLine(
+            "bb_prisoner_intro",
+            "lord_pretalk",
+            "bb_prisoner_choices",
+            "{=bb_prisoner_intro}What do you want from me? " +
+            "You've already taken my freedom.",
+            IsPlayerHeldTrackedLeader,
+            null,
+            DialoguePriority);
+
+        starter.AddPlayerLine(
+            "bb_prisoner_ask_band",
+            "bb_prisoner_choices",
+            "bb_prisoner_band_answer",
+            "{=bb_prisoner_ask_band}Who did you and your band work for?",
+            null,
+            null,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_prisoner_band_answer",
+            "bb_prisoner_band_answer",
+            "bb_prisoner_choices",
+            "{=bb_prisoner_band_answer}No lord paid us. " +
+            "We followed the coin and answered to ourselves.",
+            null,
+            null,
+            DialoguePriority);
+
+        starter.AddPlayerLine(
+            "bb_prisoner_ask_future",
+            "bb_prisoner_choices",
+            "bb_prisoner_future_answer",
+            "{=bb_prisoner_ask_future}What will you do now?",
+            null,
+            null,
+            DialoguePriority);
+
+        starter.AddDialogLine(
+            "bb_prisoner_future_answer",
+            "bb_prisoner_future_answer",
+            "bb_prisoner_choices",
+            "{=bb_prisoner_future_answer}For now? " +
+            "I'll wait and see what you decide to do with me.",
+            null,
+            null,
+            DialoguePriority);
+        RegisterBanditPersuasionLines(starter);
+
+        starter.AddPlayerLine(
+            "bb_prisoner_release",
+            "bb_prisoner_choices",
+            "close_window",
+            "{=bb_prisoner_release}You are free to go. " +
+            "Leave this life behind.",
+            CanQueueRelease,
+            QueueRelease,
+            DialoguePriority);
+
+        starter.AddPlayerLine(
+            "bb_prisoner_leave",
+            "bb_prisoner_choices",
+            "close_window",
+            "{=bb_prisoner_leave}That's all. Back to the prisoners.",
+            null,
+            null,
+            DialoguePriority);
+    }
+
+    private static bool IsHeldTrackedLeader(Hero hero)
+    {
+        if (hero == null ||
+            !hero.IsAlive ||
+            !hero.IsPrisoner ||
+            hero.PartyBelongedToAsPrisoner != PartyBase.MainParty)
+        {
+            return false;
+        }
+
+        BanditLeaderBehavior behavior = BanditLeaderBehavior.Current;
+
+        return behavior != null &&
+               behavior.IsTrackedLeader(hero);
+    }
+
+    private static bool IsPlayerHeldTrackedLeader()
+    {
+        try
+        {
+            return IsHeldTrackedLeader(
+                Hero.OneToOneConversationHero);
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[PrisonerDialogue] Condition failed: " + e);
+            return false;
+        }
+    }
+
+    private bool HasCompanionSlot()
+    {
+        return Clan.PlayerClan != null &&
+               MobileParty.MainParty != null &&
+               Clan.PlayerClan.Companions.Count <
+                   Clan.PlayerClan.CompanionLimit;
+    }
+
+    private bool CanAttempt(Hero hero)
+    {
+        if (!IsHeldTrackedLeader(hero) ||
+            string.IsNullOrEmpty(hero.StringId) ||
+            BanditBountyBehavior.Current == null)
+        {
+            return false;
+        }
+
+        if (_attemptedLeaderIds.Contains(hero.StringId) ||
+            _pendingRecruitIds.Contains(hero.StringId) ||
+            _pendingReleaseIds.Contains(hero.StringId))
+        {
+            return false;
+        }
+
+        return HasCompanionSlot();
+    }
+
+
+
+    private bool CanOfferNormalRecruitment()
+    {
+        Hero hero = Hero.OneToOneConversationHero;
+
+        return CanAttempt(hero) &&
+               !BanditBountyBehavior.IsWantedLeader(hero);
+    }
+
+    private bool CanOfferWantedRecruitment()
+    {
+        Hero hero = Hero.OneToOneConversationHero;
+
+        if (!CanAttempt(hero) ||
+            !BanditBountyBehavior.IsWantedLeader(hero))
+        {
+            return false;
+        }
+
+        int gold;
+        string townId;
+
+        return BanditBountyBehavior.Current.TryGetRecruitBounty(
+            hero,
+            out gold,
+            out townId);
+    }
+
+
+    private bool CanQueueRelease()
+    {
+        Hero hero = Hero.OneToOneConversationHero;
+
+        return IsHeldTrackedLeader(hero) &&
+               !string.IsNullOrEmpty(hero.StringId) &&
+               !_pendingRecruitIds.Contains(hero.StringId) &&
+               !_pendingReleaseIds.Contains(hero.StringId);
+    }
+
+    private void QueueRelease()
+    {
+        Hero hero = Hero.OneToOneConversationHero;
+
+        if (!CanQueueRelease())
+            return;
+
+        BanditLeaderBehavior leaders = BanditLeaderBehavior.Current;
+        BanditBountyBehavior bounty = BanditBountyBehavior.Current;
+
+        if (hero == null || leaders == null || bounty == null)
+            return;
+
+        string id = hero.StringId;
+        bool wasWanted = BanditBountyBehavior.IsWantedLeader(hero);
+
+        // Remove an old queued action, if one exists.
+        _pendingReleaseIds.Remove(id);
+
+        try
+        {
+            BanditLog.Log(
+                "[Release] Starting release for " + id);
+
+            EndCaptivityAction.ApplyByReleasedByChoice(
+                hero,
+                Hero.MainHero);
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[Release] Release action threw for " + id + ": " + e);
+        }
+
+        // Check the result even if an event listener threw an exception.
+        if (hero.IsPrisoner)
+        {
+            BanditLog.Log(
+                "[Release] Still a prisoner after release action: " + id);
+
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    "The prisoner could not be released.",
+                    Color.FromUint(0xFF8800FF)));
+
+            return;
+        }
+
+        // Do not let the mod's stray-leader cleanup delete this hero.
+        leaders._banditLeaders.Remove(hero);
+
+        if (wasWanted)
+        {
+            try
+            {
+                bounty.CancelClaimAfterRelease(hero);
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[Release] Bounty cleanup failed for " + id + ": " + e);
+            }
+        }
+
+        BanditLog.Log(
+            "[Release] Released " + id +
+            ", stillPrisoner=" + hero.IsPrisoner);
+
+        InformationManager.DisplayMessage(
+            new InformationMessage(
+                "The bandit leader has been released.",
+                Color.FromUint(0xFF66CC66)));
+    }
+    private void OnTick(float dt)
+    {
+        if (_pendingRecruitIds.Count == 0 &&
+            _pendingReleaseIds.Count == 0)
+        {
+            return;
+        }
+
+        if (Campaign.Current == null ||
+            Campaign.Current.ConversationManager == null ||
+            Campaign.Current.ConversationManager.IsConversationInProgress)
+        {
+            return;
+        }
+
+        // Wait until the Party screen is closed.
+        if (!(GameStateManager.Current?.ActiveState is MapState))
+            return;
+
+        if (PlayerEncounter.Current != null ||
+            MobileParty.MainParty?.MapEvent != null)
+        {
+            return;
+        }
+
+        ProcessPendingRecruits();
+        ProcessPendingReleases();
+    }
+
+    private void ProcessPendingRecruits()
+    {
+        foreach (string id in _pendingRecruitIds.ToList())
+        {
+            // Never automatically repeat a partially completed conversion.
+            _pendingRecruitIds.Remove(id);
+
+            Hero hero = Hero.FindFirst(
+                h => h != null && h.StringId == id);
+
+            if (!IsHeldTrackedLeader(hero))
+            {
+                BanditLog.Log(
+                    "[Recruit] Pending prisoner no longer valid: " + id);
+                continue;
+            }
+
+            if (!HasCompanionSlot())
+            {
+                InformationManager.DisplayMessage(
+                    new InformationMessage(
+                        BBText.S(
+                            "bb_recruit_slot_lost",
+                            "Recruitment could not be completed because your companion limit is full."),
+                        Color.FromUint(0xFF8800FF)));
+
+                continue;
+            }
+
+            BanditLeaderBehavior behavior = BanditLeaderBehavior.Current;
+
+            if (behavior == null ||
+                !behavior.TryRecruitPrisonerAsCompanion(hero))
+            {
+                InformationManager.DisplayMessage(
+                    new InformationMessage(
+                        BBText.S(
+                            "bb_recruit_technical_failure",
+                            "Recruitment could not be completed. Check the mod log."),
+                        Color.FromUint(0xFF8800FF)));
+            }
+        }
+    }
+
+    private void ProcessPendingReleases()
+    {
+        foreach (string id in _pendingReleaseIds.ToList())
+        {
+            _pendingReleaseIds.Remove(id);
+
+            Hero hero = Hero.FindFirst(
+                h => h != null && h.StringId == id);
+
+            if (!IsHeldTrackedLeader(hero))
+                continue;
+
+            BanditLeaderBehavior leaders = BanditLeaderBehavior.Current;
+            BanditBountyBehavior bounty = BanditBountyBehavior.Current;
+
+            if (leaders == null || bounty == null)
+                continue;
+
+            bool wanted = BanditBountyBehavior.IsWantedLeader(hero);
+
+            try
+            {
+                EndCaptivityAction.ApplyByReleasedByChoice(
+                    hero,
+                    Hero.MainHero);
+
+                if (hero.IsPrisoner)
+                {
+                    BanditLog.Log(
+                        "[Release] Release not confirmed: " + id);
+                    continue;
+                }
+
+                // Prevent this behavior's normal stray-leader cleanup
+                // from immediately removing the released hero.
+                leaders._banditLeaders.Remove(hero);
+
+                if (wanted)
+                    bounty.CancelClaimAfterRelease(hero);
+
+                BanditLog.Log(
+                    "[Release] Released leader: " + id);
+            }
+            catch (Exception e)
+            {
+                BanditLog.Log(
+                    "[Release] Failed for " + id + ": " + e);
+            }
+        }
+    }
+}
+[HarmonyPatch(
+    typeof(DefaultPersuasionModel),
+    nameof(DefaultPersuasionModel.GetChances))]
+public static class BanditPersuasionChancePatch
+{
+    [HarmonyPostfix]
+    [HarmonyPriority(Priority.Last)]
+    public static void Postfix(
+        PersuasionOptionArgs optionArgs,
+        ref float successChance,
+        ref float critSuccessChance,
+        ref float critFailChance,
+        ref float failChance)
+    {
+        if (optionArgs == null)
+            return;
+
+        float totalSuccess;
+
+        if (!BanditPrisonerDialogueBehavior
+                .ActiveBanditPersuasionChances
+                .TryGetValue(optionArgs, out totalSuccess))
+        {
+            // Not one of this mod's active persuasion options.
+            return;
+        }
+
+        // 20% of successful outcomes are critical.
+        critSuccessChance = totalSuccess * 0.20f;
+        successChance = totalSuccess - critSuccessChance;
+
+        // 10% of the remaining outcomes are critical failures.
+        float remaining = 1f - totalSuccess;
+
+        critFailChance = remaining * 0.10f;
+        failChance = remaining - critFailChance;
+    }
+}
