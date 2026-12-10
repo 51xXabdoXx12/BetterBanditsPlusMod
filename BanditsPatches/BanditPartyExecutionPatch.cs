@@ -81,7 +81,9 @@ public static class BanditPartyExecutionPatch
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "Execution could not be started.",
+                    BBText.S(
+                "bb_exec_start_failed",
+                "Execution could not be started."),
                     Color.FromUint(0xFFFF0000)));
 
             // Do not risk running the original execution when we could
@@ -103,7 +105,9 @@ public static class BanditPartyExecutionPatch
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "Execution could not be started.",
+                    BBText.S(
+                    "bb_exec_start_failed",
+                    "Execution could not be started."),
                     Color.FromUint(0xFFFF0000)));
 
             return false;
@@ -128,7 +132,9 @@ public static class BanditPartyExecutionPatch
 
                 InformationManager.DisplayMessage(
                     new InformationMessage(
-                        "Execution could not be started.",
+                        BBText.S(
+    "bb_exec_start_failed",
+    "Execution could not be started."),
                         Color.FromUint(0xFFFF0000)));
 
                 return false;
@@ -150,7 +156,9 @@ public static class BanditPartyExecutionPatch
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "Execution could not be started.",
+                    BBText.S(
+    "bb_exec_start_failed",
+    "Execution could not be started."),
                     Color.FromUint(0xFFFF0000)));
         }
 

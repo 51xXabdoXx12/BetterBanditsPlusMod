@@ -371,7 +371,14 @@ namespace BetterBandits
                 sb.Append("\n").Append(rule).Append("\n");
                 sb.Append(Loc.T("bb_total", "Total haul:  {GOLD} denars", "GOLD", r.Gold.ToString("N0")));
                 if (r.Gear.Count > 0)
-                    sb.Append(" and ").Append(r.Gear.Count).Append(r.Gear.Count == 1 ? " item" : " items");
+                {
+                    string count = r.Gear.Count.ToString();
+
+                    sb.Append(" ").Append(
+                        r.Gear.Count == 1
+                            ? Loc.T("bb_and_item", "and {COUNT} item", "COUNT", count)
+                            : Loc.T("bb_and_items", "and {COUNT} items", "COUNT", count));
+                }
 
                 InformationManager.ShowInquiry(new InquiryData(
                     titleText: Loc.T("bb_title_plunder", "Plunder of War"),

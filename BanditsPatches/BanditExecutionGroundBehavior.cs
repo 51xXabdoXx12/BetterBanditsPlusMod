@@ -261,7 +261,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             {
                 InformationManager.DisplayMessage(
                     new InformationMessage(
-                        "This prisoner cannot be executed through this option.",
+                        BBText.S("bb_exec_party_invalid", "This prisoner cannot be executed through this option."),
                         Color.FromUint(0xFFFF0000)));
 
                 return;
@@ -273,12 +273,15 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
             InformationManager.ShowInquiry(
                 new InquiryData(
-                    "Execute Bandit Leader",
-                    "Execute " + name + " with your party?",
+                    BBText.S("bb_exec_party_title", "Execute Bandit Leader"),
+                    BBText.S(
+                    "bb_exec_party_confirm",
+                    "Execute {HERO} with your party?",
+                    ("HERO", name)),
                     true,
                     true,
-                    "Execute",
-                    "Cancel",
+                    BBText.S("bb_exec_execute", "Execute"),
+                    BBText.S("bb_exec_cancel", "Cancel"),
                     () =>
                     {
                         try
@@ -316,7 +319,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
                             InformationManager.DisplayMessage(
                                 new InformationMessage(
-                                    "The execution scene could not be opened.",
+                                    BBText.S("bb_exec_scene_failed", "The execution scene could not be opened."),
                                     Color.FromUint(0xFFFF0000)));
                         }
                     },
@@ -329,7 +332,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "The execution confirmation could not be opened.",
+                    BBText.S("bb_exec_confirmation_failed", "The execution confirmation could not be opened."),
                     Color.FromUint(0xFFFF0000)));
         }
     }

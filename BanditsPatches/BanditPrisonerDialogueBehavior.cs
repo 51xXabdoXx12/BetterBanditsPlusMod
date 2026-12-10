@@ -138,7 +138,9 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "Bandit persuasion is unavailable with the current persuasion model.",
+                    BBText.S(
+    "bb_persuasion_model_unavailable",
+    "Bandit persuasion is unavailable with the current persuasion model."),
                     Color.FromUint(0xFF8800FF)));
 
             return;
@@ -866,7 +868,9 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
             InformationManager.DisplayMessage(
                 new InformationMessage(
-                    "The prisoner could not be released.",
+                    BBText.S(
+    "bb_prisoner_release_failed",
+    "The prisoner could not be released."),
                     Color.FromUint(0xFF8800FF)));
 
             return;
@@ -894,7 +898,9 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
         InformationManager.DisplayMessage(
             new InformationMessage(
-                "The bandit leader has been released.",
+                BBText.S(
+    "bb_prisoner_release_success",
+    "The bandit leader has been released."),
                 Color.FromUint(0xFF66CC66)));
     }
     private void OnTick(float dt)
@@ -1044,18 +1050,45 @@ public static class BanditPersuasionChancePatch
                 .ActiveBanditPersuasionChances
                 .TryGetValue(optionArgs, out totalSuccess))
         {
-            // Not one of this mod's active persuasion options.
+            // Do not change other persuasion conversations.
             return;
         }
 
-        // 20% of successful outcomes are critical.
+        Hero player = Hero.MainHero;
+
+        if (player == null)
+            return;
+
+        int charm = Math.Max(
+            0,
+            Math.Min(
+                300,
+                player.GetSkillValue(DefaultSkills.Charm)));
+
+        int roguery = Math.Max(
+            0,
+            Math.Min(
+                300,
+                player.GetSkillValue(DefaultSkills.Roguery)));
+
+        // 0 when both skills are zero;
+        // 1 when both skills are 300 or higher.
+        float skillFactor = (charm + roguery) / 600f;
+
+        // Desired critical failure: 100% down to 0%.
+        float desiredCriticalFailure = 1f - skillFactor;
+
+        // Keep the generated success chance.
         critSuccessChance = totalSuccess * 0.20f;
         successChance = totalSuccess - critSuccessChance;
 
-        // 10% of the remaining outcomes are critical failures.
         float remaining = 1f - totalSuccess;
 
-        critFailChance = remaining * 0.10f;
+        // Success and critical failure cannot add up to over 100%.
+        critFailChance = Math.Max(
+            0f,
+            Math.Min(remaining, desiredCriticalFailure));
+
         failChance = remaining - critFailChance;
     }
 }
