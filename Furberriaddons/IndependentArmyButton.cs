@@ -67,7 +67,7 @@ namespace BetterBandits
 <ButtonWidget
     Id='BBPIndependentArmyButton'
     DataSource='{..}'
-    IsVisible='@BBPButtonsVisible'
+    IsVisible='@BBPIndependentArmyVisible'
     WidthSizePolicy='Fixed'
     HeightSizePolicy='Fixed'
     SuggestedWidth='48'
@@ -104,13 +104,27 @@ namespace BetterBandits
                 return IsFourberieActive();
             }
         }
+        [DataSourceProperty]
+        public bool BBPIndependentArmyVisible
+        {
+            get
+            {
+                var settings = BetterBanditsSettings.Instance;
 
+                return settings != null &&
+                       settings.ModEnabled &&
+                       Campaign.Current != null;
+            }
+        }
         public override void OnRefresh()
         {
             base.OnRefresh();
 
             if (_mapBar != null)
+            {
                 _mapBar.OnPropertyChanged(nameof(BBPButtonsVisible));
+                _mapBar.OnPropertyChanged(nameof(BBPIndependentArmyVisible));
+            }
         }
         [DataSourceMethod]
         public void ExecuteBBPBanditFollowers()
@@ -228,13 +242,6 @@ namespace BetterBandits
                     return;
                 }
 
-                if (!IsFourberieActive())
-                {
-                    ShowMessage(
-                        "bb_army_fourberie_required",
-                        "Fourberie must be active in this campaign.");
-                    return;
-                }
 
                 if (Campaign.Current == null ||
                     MobileParty.MainParty == null ||
@@ -328,7 +335,8 @@ namespace BetterBandits
                     party.Army != null ||
                     party.MapEvent != null ||
                     party.SiegeEvent != null ||
-                    party.IsCaravan)
+                    party.IsCaravan ||
+                    !party.IsLordParty)
                 {
                     continue;
                 }
@@ -337,24 +345,20 @@ namespace BetterBandits
 
                 if (leader == null ||
                     !leader.IsAlive ||
-                    leader.IsPrisoner)
+                    leader.IsPrisoner ||
+                    leader.Clan != Clan.PlayerClan)
                 {
                     continue;
                 }
 
-                if (party.IsLordParty &&
-                    leader.Clan == Clan.PlayerClan)
-                {
-                    result.Add(party);
-                }
+                // المرافق يجب أن يقود فرقة مستقلة بالفعل.
+                if (!Clan.PlayerClan.Companions.Contains(leader))
+                    continue;
+
+                result.Add(party);
             }
 
-            return result
-                .OrderBy(p =>
-                    Clan.PlayerClan.Companions.Contains(p.LeaderHero)
-                        ? 0
-                        : 1)
-                .ToList();
+            return result;
         }
         private const int BanditInfluenceCost = 10;
 
@@ -455,11 +459,13 @@ namespace BetterBandits
         private static void OnPartiesSelected(
             List<InquiryElement> selectedElements)
         {
-            if (!IsFourberieActive())
+            var settings = BetterBanditsSettings.Instance;
+
+            if (settings == null || !settings.ModEnabled)
             {
                 ShowMessage(
-                    "bb_army_fourberie_required",
-                    "Fourberie must be active in this campaign.");
+                    "bb_army_mod_disabled",
+                    "Better Bandits is disabled.");
                 return;
             }
             try
