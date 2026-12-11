@@ -244,13 +244,7 @@ namespace BetterBandits
             HintText = "{=bb_opt_clanpartybonus_h}How many extra parties your clan can field on top of the base limit.")]
         [SettingPropertyGroup("{=bb_grp_boosts}Player Boosts", GroupOrder = 5)]
         public int ClanPartyBonus { get; set; } = 2;
-        [SettingPropertyBool(
-    "{=bb_army_option}Enable Independent Army",
-    Order = 8,
-    RequireRestart = false,
-    HintText = "{=bb_army_option_hint}Enable the experimental independent army button.")]
-        [SettingPropertyGroup("{=bb_grp_boosts}Player Boosts", GroupOrder = 5)]
-        public bool EnableIndependentClanArmy { get; set; } = false;
+
         // =================================================
         // GROUP 6 — Plunder of War
         // =================================================
