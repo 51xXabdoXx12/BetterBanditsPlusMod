@@ -16,7 +16,8 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
     // Influence remains based on the leader's level.
     private const float InfluenceBase = 2f;
     private const float InfluencePerLevel = 0.15f;
-
+    private const string PartyExecutionReportPrefix =
+    "\u001FBBP_PARTY_EXECUTION\u001F";
     // Leader StringId -> party strength recorded before battle.
     private Dictionary<string, float> _leaderPartyStrength =
         new Dictionary<string, float>();
@@ -469,8 +470,19 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             return;
         }
 
-        string report = _executionReports[0];
-        string title = BBText.S("bb_exec_title", "Public Execution");
+        string storedReport = _executionReports[0];
+
+        bool isPartyReport = storedReport.StartsWith(
+            PartyExecutionReportPrefix,
+            StringComparison.Ordinal);
+
+        string report = isPartyReport
+            ? storedReport.Substring(PartyExecutionReportPrefix.Length)
+            : storedReport;
+
+        string title = isPartyReport
+            ? BBText.S("bb_exec_party_report_title", "Party Execution")
+            : BBText.S("bb_exec_title", "Public Execution");
 
         // Popups disabled: use the existing colored message.
         if (!BanditNotifier.PopupsEnabled)
@@ -522,7 +534,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 
                         // Remove only the report that was displayed.
                         if (_executionReports != null)
-                            _executionReports.Remove(report);
+                            _executionReports.Remove(storedReport);
 
                         _executionReportShowing = false;
                         _executionReportMissingSinceUtc = DateTime.MinValue;
@@ -565,7 +577,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                         Color.FromUint(BanditNotifier.ExecutionColor)));
 
                 if (_executionReports != null)
-                    _executionReports.Remove(report);
+                    _executionReports.Remove(storedReport);
             }
         }
     }
@@ -694,11 +706,35 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             }
             else
             {
-                // The town execution keeps its existing behavior.
-                KillCharacterAction.ApplyByExecution(
-                    hero,
-                    Hero.MainHero,
-                    true);
+                // Use the same scoped protection as party executions.
+                if (!BanditPartyBloodFeudGuard.IsInstalled())
+                {
+                    BanditLog.Log(
+                        "[Execution] Town execution cancelled: " +
+                        "blood feud guard is not installed.");
+
+                    InformationManager.DisplayMessage(
+                        new InformationMessage(
+                            "Execution could not proceed safely. Check the mod log.",
+                            Color.FromUint(0xFFFF0000)));
+
+                    return;
+                }
+
+                Hero previousVictim = BanditPartyBloodFeudGuard.CurrentVictim;
+                BanditPartyBloodFeudGuard.CurrentVictim = hero;
+
+                try
+                {
+                    KillCharacterAction.ApplyByExecution(
+                        hero,
+                        Hero.MainHero,
+                        true);
+                }
+                finally
+                {
+                    BanditPartyBloodFeudGuard.CurrentVictim = previousVictim;
+                }
             }
 
             // Do not grant rewards if the execution did not kill the hero.
@@ -734,7 +770,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             if (fromParty)
             {
                 _executionReports.Add(
-                    BBText.S(
+                PartyExecutionReportPrefix + BBText.S(
                         "bb_exec_party_report",
                         "{HERO} was executed by your party.\n\n" +
                         "Rewards:\n" +
