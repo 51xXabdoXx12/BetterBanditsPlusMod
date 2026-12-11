@@ -72,7 +72,7 @@ namespace BetterBandits
         [SettingPropertyBool("{=bb_opt_popups}Enable Popups",
         HintText = "{=bb_opt_popups_h}On: show popup windows. Off: show a colored message in the log instead.",
         Order = 4, RequireRestart = false)]
-        [SettingPropertyGroup("{=bb_grp_popups}General", GroupOrder = 0)]
+        [SettingPropertyGroup("{=bb_grp_general}General", GroupOrder = 0)]
         public bool EnableBanditPopups { get; set; } = true;
 
         // =================================================
@@ -269,6 +269,32 @@ namespace BetterBandits
             HintText = "{=bb_opt_coinmult_h}Multiplies bonus denars awarded from defeated bandits.")]
         [SettingPropertyGroup("{=bb_grp_plunder}Plunder of War", GroupOrder = 6)]
         public float CoinDropMultiplier { get; set; } = 1.0f;
+
+        [SettingPropertyInteger(
+    "{=bb_opt_plundergear}Equipment Drop Chance Multiplier (%)",
+    0, 200, "0",
+    Order = 2, RequireRestart = false,
+    HintText = "{=bb_opt_plundergear_h}Scales the equipment drop chance for the selected difficulty. 100% uses the default chance.")]
+        [SettingPropertyGroup("{=bb_grp_plunder}Plunder of War", GroupOrder = 6)]
+        public int PlunderGearChancePercent { get; set; } = 100;
+
+
+        [SettingPropertyInteger(
+            "{=bb_opt_plunderrare}Rare Equipment Chance Multiplier (%)",
+            0, 200, "0",
+            Order = 3, RequireRestart = false,
+            HintText = "{=bb_opt_plunderrare_h}Scales the rare equipment chance for the selected difficulty. 100% uses the default chance.")]
+        [SettingPropertyGroup("{=bb_grp_plunder}Plunder of War", GroupOrder = 6)]
+        public int PlunderRareChancePercent { get; set; } = 100;
+
+
+        [SettingPropertyInteger(
+            "{=bb_opt_plundermax}Maximum Bonus Equipment",
+            0, 15, "0",
+            Order = 4, RequireRestart = false,
+            HintText = "{=bb_opt_plundermax_h}Maximum bonus equipment per plunder award. Difficulty can impose a lower limit. Does not affect vanilla loot or separate bounty rewards.")]
+        [SettingPropertyGroup("{=bb_grp_plunder}Plunder of War", GroupOrder = 6)]
+        public int PlunderMaxEquipment { get; set; } = 15;
 
         [SettingPropertyBool(
             "{=bb_opt_plundernotif}Show Plunder Notification",

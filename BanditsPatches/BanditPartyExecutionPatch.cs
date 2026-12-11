@@ -147,7 +147,7 @@ public static class BanditPartyExecutionPatch
 
             executionBehavior.ShowPartyExecutionConfirmation(
                 hero,
-                () => TryRefreshPartyScreen(__instance, partyState));
+                null);
         }
         catch (Exception e)
         {
@@ -241,5 +241,92 @@ public static class BanditPartyExecutionPatch
             BanditLog.Log(
                 "[PartyExecution] refresh failed: " + e);
         }
+    }
+}
+[HarmonyPatch]
+public static class BanditPartyBloodFeudGuard
+{
+    // Set only while BBP executes its selected party prisoner.
+    [ThreadStatic]
+    internal static Hero CurrentVictim;
+
+    private static bool Prepare()
+    {
+        bool found = TargetMethod() != null;
+
+        if (!found)
+        {
+            BanditLog.Log(
+                "[PartyExecution] Blood feud guard not installed: " +
+                "OnPlayerExecutedHero was not found.");
+        }
+
+        return found;
+    }
+
+    private static MethodBase TargetMethod()
+    {
+        Type type = AccessTools.TypeByName(
+            "TaleWorlds.CampaignSystem.CampaignBehaviors." +
+            "ExecutionCampaignBehavior");
+
+        return type != null
+            ? AccessTools.Method(
+                type,
+                "OnPlayerExecutedHero",
+                new[] { typeof(Hero) })
+            : null;
+    }
+
+    internal static bool IsInstalled()
+    {
+        try
+        {
+            MethodBase target = TargetMethod();
+
+            if (target == null)
+                return false;
+
+            var patchInfo = Harmony.GetPatchInfo(target);
+
+            if (patchInfo == null)
+                return false;
+
+            MethodInfo ourPrefix = AccessTools.Method(
+                typeof(BanditPartyBloodFeudGuard),
+                nameof(Prefix));
+
+            if (ourPrefix == null)
+                return false;
+
+            foreach (var patch in patchInfo.Prefixes)
+            {
+                if (Equals(patch.PatchMethod, ourPrefix))
+                    return true;
+            }
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[PartyExecution] Guard check failed: " + e);
+        }
+
+        return false;
+    }
+
+    private static bool Prefix(Hero __0)
+    {
+        if (CurrentVictim != null &&
+            ReferenceEquals(__0, CurrentVictim))
+        {
+            BanditLog.Log(
+                "[PartyExecution] Skipped blood-feud execution " +
+                "effects for BBP leader: " + __0.StringId);
+
+            return false;
+        }
+
+        // All other executions keep the original game behavior.
+        return true;
     }
 }

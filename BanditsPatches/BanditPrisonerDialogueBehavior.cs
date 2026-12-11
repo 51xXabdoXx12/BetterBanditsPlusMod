@@ -26,6 +26,9 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
     // Actions waiting until the player returns to the map.
     private List<string> _pendingRecruitIds = new List<string>();
     private List<string> _pendingReleaseIds = new List<string>();
+    // These flags are temporary and are not saved.
+    private bool _returnToMapAfterRecruitment;
+    private bool _autoExitAttempted;
 
     // Current conversation state.
     private PersuasionOptionArgs[] _banditPersuasionOptions;
@@ -327,8 +330,8 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
                     300,
                     player.GetSkillValue(DefaultSkills.Roguery)));
 
-            float baseChance = wanted ? 0.10f : 0.05f;
-            float maxChance = wanted ? 0.70f : 0.65f;
+            float baseChance = wanted ? 0.08f : 0.03f;
+            float maxChance = wanted ? 0.67f : 0.61f;
 
             for (int i = 0; i < _banditPersuasionOptions.Length; i++)
             {
@@ -559,6 +562,11 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             if (!_pendingRecruitIds.Contains(id))
                 _pendingRecruitIds.Add(id);
 
+            // Once the conversation finishes, ask the party screen
+            // to close through its normal Done action.
+            _returnToMapAfterRecruitment = true;
+            _autoExitAttempted = false;
+
             BanditLog.Log(
                 "[BanditPersuasion] Success; recruitment queued: " + id);
         }
@@ -571,6 +579,182 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
         EndBanditPersuasion();
     }
 
+
+    // Called from SubModule.OnApplicationTick.
+    // It does not require campaign time to advance.
+    public void TickPendingRecruitmentsOnFrame()
+    {
+        if (_pendingRecruitIds == null ||
+            _pendingRecruitIds.Count == 0)
+        {
+            _returnToMapAfterRecruitment = false;
+            _autoExitAttempted = false;
+            return;
+        }
+
+        if (Campaign.Current == null ||
+            Campaign.Current.ConversationManager == null ||
+            Campaign.Current.ConversationManager.IsConversationInProgress)
+        {
+            return;
+        }
+
+        object topScreen = GetTopScreenForRecruitment();
+
+        if (topScreen == null)
+            return;
+
+        // Never convert while an encounter or battle is still active.
+        if (PlayerEncounter.Current != null ||
+            MobileParty.MainParty?.MapEvent != null)
+        {
+            return;
+        }
+
+        // Convert only once the map state AND map screen are active.
+        if (GameStateManager.Current?.ActiveState is MapState)
+        {
+            if (!HasTypeName(topScreen.GetType(), "MapScreen"))
+                return;
+
+            _returnToMapAfterRecruitment = false;
+            _autoExitAttempted = false;
+
+            ProcessPendingRecruits();
+            return;
+        }
+
+        // Auto-close only for the successful conversation in this session.
+        if (!_returnToMapAfterRecruitment ||
+            _autoExitAttempted)
+        {
+            return;
+        }
+
+        PartyState partyState =
+            GameStateManager.Current?.ActiveState as PartyState;
+
+        if (partyState == null)
+            return;
+
+        // Wait until the party screen is actually visible again.
+        if (!HasTypeName(topScreen.GetType(), "GauntletPartyScreen"))
+            return;
+
+        // Do not repeatedly invoke Done if it opens a confirmation
+        // or if the screen refuses to close.
+        _autoExitAttempted = true;
+
+        try
+        {
+            PartyScreenLogic logic = partyState.PartyScreenLogic;
+
+            // Restrict automatic closing to the player's normal party screen.
+            // Other party/transfer screens are left alone.
+            if (logic == null ||
+                logic.RightOwnerParty != PartyBase.MainParty ||
+                logic.LeftOwnerParty != null ||
+                !logic.IsDoneActive())
+            {
+                NotifyRecruitAutoExitFailed(
+                    "The party screen cannot be closed automatically.");
+                return;
+            }
+
+            var dataSourceField = AccessTools.Field(
+                topScreen.GetType(),
+                "_dataSource");
+
+            object dataSource = dataSourceField != null
+                ? dataSourceField.GetValue(topScreen)
+                : null;
+
+            if (dataSource == null)
+            {
+                NotifyRecruitAutoExitFailed(
+                    "The party screen data source was not found.");
+                return;
+            }
+
+            var executeDone = AccessTools.Method(
+                dataSource.GetType(),
+                "ExecuteDone",
+                Type.EmptyTypes);
+
+            if (executeDone == null)
+            {
+                NotifyRecruitAutoExitFailed(
+                    "The party screen Done action was not found.");
+                return;
+            }
+
+            BanditLog.Log(
+                "[Recruit] Requesting normal party screen closure.");
+
+            // Use the screen's normal Done action. It may display a
+            // confirmation or refuse to close; we do not force it.
+            executeDone.Invoke(dataSource, null);
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[Recruit] Automatic party screen closure failed: " + e);
+
+            NotifyRecruitAutoExitFailed(
+                "Automatic party screen closure failed.");
+        }
+    }
+
+    private static object GetTopScreenForRecruitment()
+    {
+        try
+        {
+            Type screenManagerType = AccessTools.TypeByName(
+                "TaleWorlds.ScreenSystem.ScreenManager");
+
+            if (screenManagerType == null)
+                return null;
+
+            var property = AccessTools.Property(
+                screenManagerType,
+                "TopScreen");
+
+            return property != null
+                ? property.GetValue(null, null)
+                : null;
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[Recruit] Could not read the top screen: " + e);
+
+            return null;
+        }
+    }
+
+    private static bool HasTypeName(Type type, string name)
+    {
+        while (type != null)
+        {
+            if (type.Name == name)
+                return true;
+
+            type = type.BaseType;
+        }
+
+        return false;
+    }
+
+    private static void NotifyRecruitAutoExitFailed(string reason)
+    {
+        BanditLog.Log("[Recruit] " + reason);
+
+        InformationManager.DisplayMessage(
+            new InformationMessage(
+                "Could not close the party screen automatically. " +
+                "Close it normally to complete recruitment.",
+                Color.FromUint(0xFF8800FF)));
+    }
     private void EndBanditPersuasion()
     {
         if (_banditPersuasionRunning)
@@ -991,7 +1175,7 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
 
     private void OnTick(float dt)
     {
-        if (_pendingRecruitIds.Count == 0 &&
+        if (_pendingReleaseIds == null ||
             _pendingReleaseIds.Count == 0)
         {
             return;
@@ -1004,7 +1188,6 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             return;
         }
 
-        // Wait until the Party screen is closed.
         if (!(GameStateManager.Current?.ActiveState is MapState))
             return;
 
@@ -1014,7 +1197,6 @@ public class BanditPrisonerDialogueBehavior : CampaignBehaviorBase
             return;
         }
 
-        ProcessPendingRecruits();
         ProcessPendingReleases();
     }
 

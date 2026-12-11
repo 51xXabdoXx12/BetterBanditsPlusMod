@@ -80,7 +80,9 @@ namespace BetterBandits
         protected override void OnApplicationTick(float dt)
         {
             base.OnApplicationTick(dt);
-            if (WantedPopupScreen.Tick(dt)) return;
+            Campaign.Current?
+                .GetCampaignBehavior<BanditPrisonerDialogueBehavior>()?
+                .TickPendingRecruitmentsOnFrame(); if (WantedPopupScreen.Tick(dt)) return;
             if (CapturedPopupScreen.Tick(dt)) return;
             if (BanditReleasePopup.Tick(dt)) return;
             PlunderPopupScreen.Tick(dt);

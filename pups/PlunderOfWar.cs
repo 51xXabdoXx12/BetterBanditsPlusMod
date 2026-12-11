@@ -15,83 +15,342 @@ namespace BetterBandits
     public static partial class BanditPlunder
     {
         // Awards the regular plunder roll (gold + gear) for a won battle.
-        public static void AwardPlunder(MobileParty winner, List<DefeatedBandit> defeated)
+        public static void AwardPlunder(
+            MobileParty winner,
+            List<DefeatedBandit> defeated)
         {
             try
             {
-                if (winner == null) return;
+                var settings = BetterBanditsSettings.Instance;
 
-                var report = new PlunderReport();
-
-                var s = BetterBanditsSettings.Instance;
-                bool plunderEligible = s != null && s.ModEnabled && s.EnablePlunderSystem
-                    && s.GetDifficulty() != BanditDifficulty.Default
-                    && defeated != null && defeated.Count > 0;
-
-                int goldAwarded = 0, gearAwarded = 0;
-
-                if (plunderEligible)
+                if (winner == null ||
+                    settings == null ||
+                    !settings.ModEnabled ||
+                    !settings.EnablePlunderSystem ||
+                    settings.GetDifficulty() == BanditDifficulty.Default ||
+                    defeated == null ||
+                    defeated.Count == 0)
                 {
-                    int totalTroops = 0;
-                    foreach (var d in defeated) totalTroops += d.TroopCount;
+                    return;
+                }
 
-                    if (totalTroops > 0)
+                int totalTroops = 0;
+
+                foreach (var bandit in defeated)
+                {
+                    if (bandit.TroopCount > 0)
+                        totalTroops += bandit.TroopCount;
+                }
+
+                if (totalTroops <= 0)
+                    return;
+
+                BanditDifficulty difficulty = settings.GetDifficulty();
+                double strength = PartyStrength(totalTroops);
+
+                var report = new PlunderReport
+                {
+                    Flavor = VictoryFlavor(strength)
+                };
+
+                int goldAwarded = 0;
+                int gearAwarded = 0;
+
+                // Apply the existing MCM coin multiplier.
+                int bonusGold = CalculatePlunderGold(
+                    totalTroops,
+                    strength,
+                    difficulty,
+                    settings.CoinDropMultiplier);
+
+                if (bonusGold > 0 && Hero.MainHero != null)
+                {
+                    GiveGoldAction.ApplyBetweenCharacters(
+                        null,
+                        Hero.MainHero,
+                        bonusGold,
+                        false);
+
+                    report.Gold = bonusGold;
+                    goldAwarded = bonusGold;
+                }
+
+                int maxGear;
+                int maxTier;
+                int maxValue;
+                double gearChance;
+                double rareChance;
+
+                GetPlunderDifficultyRules(
+                    difficulty,
+                    out maxGear,
+                    out maxTier,
+                    out maxValue,
+                    out gearChance,
+                    out rareChance);
+
+                // A small group should not produce a huge equipment reward.
+                // At most one equipment item per two bandits, rounded up.
+                int countBasedLimit = (totalTroops / 2) + (totalTroops % 2);
+
+                maxGear = Math.Min(maxGear, countBasedLimit);
+
+                // Hard safety limit for this regular plunder award.
+                maxGear = Math.Min(maxGear, 15);
+
+                if (maxGear > 0 &&
+                    winner.ItemRoster != null &&
+                    Rng.NextDouble() < gearChance)
+                {
+                    List<ItemObject> sourcePool =
+                        BuildBattleGearPool(defeated);
+
+                    var commonPool = new List<ItemObject>();
+                    var rarePool = new List<ItemObject>();
+
+                    if (sourcePool != null)
                     {
-                        double strength = PartyStrength(totalTroops);
-
-                        report.Flavor = VictoryFlavor(strength);
-
-                        int bonusGold = PartyGold(totalTroops, strength, s.GetDifficulty());
-                        if (bonusGold > 0 && Hero.MainHero != null)
+                        foreach (ItemObject item in sourcePool)
                         {
-                            GiveGoldAction.ApplyBetweenCharacters(null, Hero.MainHero, bonusGold, false);
-                            report.Gold += bonusGold;
-                            goldAwarded += bonusGold;
-                        }
-
-                        double gearChance = GearChanceForDifficulty(s.GetDifficulty(), strength);
-                        if (Rng.NextDouble() < gearChance)
-                        {
-                            int gearCount = GearCountForDifficulty(s.GetDifficulty(), strength);
-                            var pool = BuildBattleGearPool(defeated);
-                            pool = CapByDifficulty(pool, s.GetDifficulty());
-                            for (int i = 0; i < gearCount && pool.Count > 0; i++)
+                            if (!IsValidPlunderEquipment(
+                                    item,
+                                    maxTier,
+                                    maxValue))
                             {
-                                int idx = Rng.Next(pool.Count);
-                                ItemObject item = pool[idx];
-                                pool.RemoveAt(idx);
-
-                                ItemObject lucky = RollLuckyUpgrade(s.GetDifficulty(), strength);
-                                if (lucky != null) item = lucky;
-
-                                winner.ItemRoster?.AddToCounts(item, 1);
-                                gearAwarded++;
-                                report.Gear.Add(new Award
-                                {
-                                    Name = item.Name?.ToString() ?? BBText.S("bb_plunder_wargear", "War Gear"),
-                                    Desc = DescribeItem(item),
-                                    Category = CategoryOf(item.ItemType),
-                                    Item = item
-                                });
+                                continue;
                             }
+
+                            // The upper tier for this difficulty is rare.
+                            bool rare = item.Tierf >= maxTier - 1f;
+
+                            List<ItemObject> target =
+                                rare ? rarePool : commonPool;
+
+                            if (!target.Contains(item))
+                                target.Add(item);
                         }
+                    }
+
+                    int desiredCount = Rng.Next(1, maxGear + 1);
+
+                    for (int i = 0;
+                         i < desiredCount && gearAwarded < 15;
+                         i++)
+                    {
+                        bool rollRare = Rng.NextDouble() < rareChance;
+
+                        List<ItemObject> selectedPool;
+
+                        if (rollRare && rarePool.Count > 0)
+                        {
+                            selectedPool = rarePool;
+                        }
+                        else if (commonPool.Count > 0)
+                        {
+                            selectedPool = commonPool;
+                        }
+                        else
+                        {
+                            // Do not award a rare item on a failed rare roll.
+                            // An empty eligible pool can therefore give fewer items.
+                            continue;
+                        }
+
+                        int index = Rng.Next(selectedPool.Count);
+                        ItemObject item = selectedPool[index];
+
+                        // No duplicate item from this pool in the same report.
+                        selectedPool.RemoveAt(index);
+
+                        winner.ItemRoster.AddToCounts(item, 1);
+                        gearAwarded++;
+
+                        report.Gear.Add(new Award
+                        {
+                            Name = item.Name != null
+                                ? item.Name.ToString()
+                                : BBText.S(
+                                    "bb_plunder_wargear",
+                                    "War Gear"),
+
+                            Desc = DescribeItem(item),
+                            Category = CategoryOf(item.ItemType),
+                            Item = item
+                        });
                     }
                 }
 
-                bool gotAnything = report.Gold > 0 || report.Gear.Count > 0;
-                if (gotAnything && (s == null || s.ShowPlunderNotification))
+                bool gotAnything =
+                    report.Gold > 0 ||
+                    report.Gear.Count > 0;
+
+                if (gotAnything && settings.ShowPlunderNotification)
                     ShowPlunderPopup(report);
 
-                Debug.Print("[BetterBandits] BanditPlunder: awarded " + goldAwarded
-                    + "g, " + gearAwarded + " gear");
+                BanditLog.Log(
+                    "[Plunder] difficulty=" + difficulty +
+                    ", troops=" + totalTroops +
+                    ", gold=" + goldAwarded +
+                    ", gear=" + gearAwarded +
+                    ", maxGear=" + maxGear);
+
+                Debug.Print(
+                    "[BetterBandits] BanditPlunder: awarded " +
+                    goldAwarded + "g, " +
+                    gearAwarded + " gear");
             }
             catch (Exception ex)
             {
-                Debug.Print("[BetterBandits] BanditPlunder.AwardPlunder fail: "
-                    + ex.GetType().Name + ": " + ex.Message);
+                BanditLog.Log(
+                    "[Plunder] AwardPlunder failed: " + ex);
+
+                Debug.Print(
+                    "[BetterBandits] BanditPlunder.AwardPlunder fail: " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+        private static void GetPlunderDifficultyRules(
+            BanditDifficulty difficulty,
+            out int maxGear,
+            out int maxTier,
+            out int maxValue,
+            out double gearChance,
+            out double rareChance)
+        {
+            switch (difficulty)
+            {
+                case BanditDifficulty.Easy:
+                    maxGear = 4;
+                    maxTier = 2;
+                    maxValue = 5000;
+                    gearChance = 0.50;
+                    rareChance = 0.04;
+                    break;
+
+                case BanditDifficulty.Medium:
+                    maxGear = 8;
+                    maxTier = 3;
+                    maxValue = 12000;
+                    gearChance = 0.65;
+                    rareChance = 0.09;
+                    break;
+
+                case BanditDifficulty.Hard:
+                    maxGear = 15;
+                    maxTier = 4;
+                    maxValue = 20000;
+                    gearChance = 0.80;
+                    rareChance = 0.14;
+                    break;
+
+                default:
+                    maxGear = 0;
+                    maxTier = 0;
+                    maxValue = 0;
+                    gearChance = 0.0;
+                    rareChance = 0.0;
+                    break;
+            }
+
+            var settings = BetterBanditsSettings.Instance;
+
+            if (settings != null)
+            {
+                // The MCM percentages scale the difficulty's base chances.
+                double gearMultiplier =
+                    Math.Max(0, settings.PlunderGearChancePercent) / 100.0;
+
+                double rareMultiplier =
+                    Math.Max(0, settings.PlunderRareChancePercent) / 100.0;
+
+                gearChance = Clamp01(gearChance * gearMultiplier);
+                rareChance = Clamp01(rareChance * rareMultiplier);
+
+                int userLimit = Math.Max(
+                    0,
+                    Math.Min(15, settings.PlunderMaxEquipment));
+
+                // The user can lower the limit, but not exceed either
+                // the difficulty limit or the absolute limit of 15.
+                maxGear = Math.Min(maxGear, userLimit);
+            }
+
+            maxGear = Math.Max(0, Math.Min(15, maxGear));
+        }
+
+        private static bool IsValidPlunderEquipment(
+            ItemObject item,
+            int maxTier,
+            int maxValue)
+        {
+            if (item == null ||
+                item.Name == null ||
+                item.Value <= 0 ||
+                item.Value > maxValue ||
+                item.Tierf > maxTier ||
+                !IsLootableItem(item))
+            {
+                return false;
+            }
+
+            switch (item.ItemType)
+            {
+                case ItemObject.ItemTypeEnum.OneHandedWeapon:
+                case ItemObject.ItemTypeEnum.TwoHandedWeapon:
+                case ItemObject.ItemTypeEnum.Polearm:
+                case ItemObject.ItemTypeEnum.Bow:
+                case ItemObject.ItemTypeEnum.Crossbow:
+                case ItemObject.ItemTypeEnum.Thrown:
+                case ItemObject.ItemTypeEnum.Arrows:
+                case ItemObject.ItemTypeEnum.Bolts:
+                case ItemObject.ItemTypeEnum.Shield:
+                case ItemObject.ItemTypeEnum.HeadArmor:
+                case ItemObject.ItemTypeEnum.BodyArmor:
+                case ItemObject.ItemTypeEnum.LegArmor:
+                case ItemObject.ItemTypeEnum.HandArmor:
+                case ItemObject.ItemTypeEnum.Cape:
+                case ItemObject.ItemTypeEnum.Horse:
+                case ItemObject.ItemTypeEnum.HorseHarness:
+                    return true;
+
+                default:
+                    return false;
             }
         }
 
+        private static int CalculatePlunderGold(
+            int troopCount,
+            double strength,
+            BanditDifficulty difficulty,
+            float multiplier)
+        {
+            if (troopCount <= 0 ||
+                float.IsNaN(multiplier) ||
+                float.IsInfinity(multiplier) ||
+                multiplier <= 0f)
+            {
+                return 0;
+            }
+
+            int baseGold = PartyGold(
+                troopCount,
+                strength,
+                difficulty);
+
+            double result = baseGold * (double)multiplier;
+
+            if (double.IsNaN(result) ||
+                double.IsInfinity(result) ||
+                result <= 0.0)
+            {
+                return 0;
+            }
+
+            if (result >= int.MaxValue)
+                return int.MaxValue;
+
+            return (int)Math.Round(result);
+        }
         // Builds the loot pool from the ACTUAL gear the defeated bandit troops
         // were wearing this battle. Falls back to randomized real items only if
         // no real gear could be read.
@@ -161,20 +420,33 @@ namespace BetterBandits
         {
             try
             {
-                var s = BetterBanditsSettings.Instance;
-                if (s == null || !s.ModEnabled || !s.EnablePlunderSystem || defenderCount <= 0) return 0;
-                if (s.GetDifficulty() == BanditDifficulty.Default) return 0; // Default = plunder off
+                var settings = BetterBanditsSettings.Instance;
+
+                if (settings == null ||
+                    !settings.ModEnabled ||
+                    !settings.EnablePlunderSystem ||
+                    defenderCount <= 0 ||
+                    settings.GetDifficulty() == BanditDifficulty.Default)
+                {
+                    return 0;
+                }
+
                 double strength = PartyStrength(defenderCount);
-                return PartyGold(defenderCount, strength, s.GetDifficulty());
+
+                return CalculatePlunderGold(
+                    defenderCount,
+                    strength,
+                    settings.GetDifficulty(),
+                    settings.CoinDropMultiplier);
             }
             catch (Exception ex)
             {
-                Debug.Print("[BetterBandits] EstimatePlunder fail: "
-                    + ex.GetType().Name + ": " + ex.Message);
+                BanditLog.Log(
+                    "[Plunder] EstimatePlunder failed: " + ex);
+
                 return 0;
             }
         }
-
         // Party strength on a 0.5 .. 2.5 scale: grows with the bandit age factor
         // and with the number of troops defeated.
         private static double PartyStrength(int totalTroops)

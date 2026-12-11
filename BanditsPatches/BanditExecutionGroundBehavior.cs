@@ -10,7 +10,7 @@ using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.SceneInformationPopupTypes;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
-
+using TaleWorlds.CampaignSystem.GameState;
 public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 {
     // Influence remains based on the leader's level.
@@ -20,7 +20,8 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
     // Leader StringId -> party strength recorded before battle.
     private Dictionary<string, float> _leaderPartyStrength =
         new Dictionary<string, float>();
-
+    private int _executionReportGeneration;
+    private DateTime _executionReportMissingSinceUtc = DateTime.MinValue;
     // Reward reports waiting for the execution scene to close.
     private List<string> _executionReports = new List<string>();
 
@@ -366,34 +367,23 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             _executionReports != null &&
             _executionReports.Count > 0;
 
-        if (!hasReports && !_executionMenuRefreshPending)
+        if (!hasReports &&
+            !_executionMenuRefreshPending &&
+            !_executionReportShowing)
+        {
             return;
+        }
 
+        // Wait until the execution scene is closed.
         bool? sceneActive =
             MBInformationManager.GetIsAnySceneNotificationActive();
 
-        bool inquiryActive =
-            InformationManager.IsAnyInquiryActive();
-
-        string uiState =
-            "scene=" + (sceneActive.HasValue
-                ? sceneActive.Value.ToString()
-                : "null") +
-            ", inquiry=" + inquiryActive +
-            ", reports=" + (hasReports ? _executionReports.Count : 0) +
-            ", refreshPending=" + _executionMenuRefreshPending;
-
-        if (_lastExecutionUiState != uiState)
-        {
-            _lastExecutionUiState = uiState;
-            BanditLog.Log("[ExecutionDiag] " + uiState);
-        }
-
-        // Wait until the game confirms that the scene is closed.
         if (sceneActive != false)
             return;
 
-        // Refresh the town menu independently of the report.
+        bool inquiryActive = InformationManager.IsAnyInquiryActive();
+
+        // Keep the existing town-menu refresh behavior.
         if (_executionMenuRefreshPending && !inquiryActive)
         {
             try
@@ -433,29 +423,151 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
                 BanditLog.Log(
                     "[ExecutionDiag] menu refresh failed: " + e);
 
-                // Avoid logging the same failure every frame.
                 _executionMenuRefreshPending = false;
             }
         }
 
-        if (!hasReports)
+        // A report popup is already open.
+        if (_executionReportShowing)
+        {
+            if (inquiryActive)
+            {
+                _executionReportMissingSinceUtc = DateTime.MinValue;
+                return;
+            }
+
+            // If the inquiry was closed externally without its callback,
+            // release our popup slot and keep the report for another attempt.
+            if (_executionReportMissingSinceUtc == DateTime.MinValue)
+            {
+                _executionReportMissingSinceUtc = DateTime.UtcNow;
+                return;
+            }
+
+            if ((DateTime.UtcNow - _executionReportMissingSinceUtc)
+                .TotalSeconds < 3.0)
+            {
+                return;
+            }
+
+            _executionReportShowing = false;
+            _executionReportMissingSinceUtc = DateTime.MinValue;
+            _executionReportGeneration++;
+
+            PopupQueue.Done();
+
+            BanditLog.Log(
+                "[ExecutionDiag] Report inquiry disappeared; " +
+                "the report remains queued.");
+
             return;
+        }
+
+        if (_executionReports == null ||
+            _executionReports.Count == 0)
+        {
+            return;
+        }
 
         string report = _executionReports[0];
+        string title = BBText.S("bb_exec_title", "Public Execution");
 
-        string oneLine = report
-            .Replace("\r", "")
-            .Replace("\n", " ");
+        // Popups disabled: use the existing colored message.
+        if (!BanditNotifier.PopupsEnabled)
+        {
+            string oneLine = report
+                .Replace("\r", "")
+                .Replace("\n", " ");
 
-        InformationManager.DisplayMessage(
-            new InformationMessage(
-                BBText.S("bb_exec_title", "Public Execution") +
-                ": " + oneLine,
-                Color.FromUint(BanditNotifier.ExecutionColor)));
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    title + ": " + oneLine,
+                    Color.FromUint(BanditNotifier.ExecutionColor)));
 
-        _executionReports.RemoveAt(0);
+            _executionReports.RemoveAt(0);
 
-        BanditLog.Log("[ExecutionDiag] report shown as message.");
+            BanditLog.Log(
+                "[ExecutionDiag] report shown as message.");
+
+            return;
+        }
+
+        // Do not cover another inquiry or another BBP popup.
+        if (inquiryActive || !PopupQueue.TryBegin())
+            return;
+
+        _executionReportShowing = true;
+        _executionReportMissingSinceUtc = DateTime.MinValue;
+
+        int generation = ++_executionReportGeneration;
+
+        try
+        {
+            InformationManager.ShowInquiry(
+                new InquiryData(
+                    title,
+                    report,
+                    true,
+                    false,
+                    BBText.S("bb_exec_great", "Great!"),
+                    null,
+                    () =>
+                    {
+                        // Ignore a callback from an old or abandoned inquiry.
+                        if (!_executionReportShowing ||
+                            generation != _executionReportGeneration)
+                        {
+                            return;
+                        }
+
+                        // Remove only the report that was displayed.
+                        if (_executionReports != null)
+                            _executionReports.Remove(report);
+
+                        _executionReportShowing = false;
+                        _executionReportMissingSinceUtc = DateTime.MinValue;
+                        _executionReportGeneration++;
+
+                        PopupQueue.Done();
+
+                        BanditLog.Log(
+                            "[ExecutionDiag] report popup acknowledged.");
+                    },
+                    null),
+                true);
+
+            BanditLog.Log(
+                "[ExecutionDiag] report popup requested.");
+        }
+        catch (Exception e)
+        {
+            BanditLog.Log(
+                "[ExecutionDiag] report popup failed: " + e);
+
+            // If showing the popup fails, display the report as a message
+            // rather than losing the reward notification.
+            if (_executionReportShowing &&
+                generation == _executionReportGeneration)
+            {
+                _executionReportShowing = false;
+                _executionReportMissingSinceUtc = DateTime.MinValue;
+                _executionReportGeneration++;
+
+                PopupQueue.Done();
+
+                string oneLine = report
+                    .Replace("\r", "")
+                    .Replace("\n", " ");
+
+                InformationManager.DisplayMessage(
+                    new InformationMessage(
+                        title + ": " + oneLine,
+                        Color.FromUint(BanditNotifier.ExecutionColor)));
+
+                if (_executionReports != null)
+                    _executionReports.Remove(report);
+            }
+        }
     }
     private static int GetPartyExecutionReward(int cityReward)
     {
@@ -477,10 +589,117 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             if (fromParty)
                 influence = GetPartyExecutionReward(influence);
             // The kill happens after the scene's action is confirmed.
-            KillCharacterAction.ApplyByExecution(
-                hero,
-                Hero.MainHero,
-                true);
+            // Party-screen executions must go through the party screen's
+            // own command so it can update its lists and initial snapshot.
+            if (fromParty)
+            {
+                PartyState partyState =
+                    GameStateManager.Current?.ActiveState as PartyState;
+
+                PartyScreenLogic logic = partyState?.PartyScreenLogic;
+
+                var character = hero.CharacterObject;
+
+                if (logic == null ||
+                    character == null ||
+                    logic.RightOwnerParty != PartyBase.MainParty)
+                {
+                    BanditLog.Log(
+                        "[PartyExecution] Party screen is no longer available.");
+                    return;
+                }
+
+                var side = PartyScreenLogic.PartyRosterSide.Right;
+                var type = PartyScreenLogic.TroopType.Prisoner;
+
+                var screenRoster = logic.GetRoster(side, type);
+                var mainRoster = MobileParty.MainParty?.PrisonRoster;
+
+                // Only continue when the screen is using the player's real
+                // prisoner roster, not a separate or temporary roster.
+                if (screenRoster == null ||
+                    mainRoster == null ||
+                    !ReferenceEquals(screenRoster, mainRoster) ||
+                    logic.CurrentData == null ||
+                    !ReferenceEquals(
+                        logic.CurrentData.RightPrisonerRoster,
+                        screenRoster) ||
+                    screenRoster.GetTroopCount(character) != 1)
+                {
+                    BanditLog.Log(
+                        "[PartyExecution] Prisoner roster is not in the expected state.");
+                    return;
+                }
+
+                // Check that the screen's initial snapshot contains this prisoner.
+                // The game's execution command is expected to update this snapshot.
+                var initialField = HarmonyLib.AccessTools.Field(
+                    typeof(PartyScreenLogic),
+                    "_initialData");
+
+                var initialData = initialField != null
+                    ? initialField.GetValue(logic) as PartyScreenData
+                    : null;
+
+                if (initialData == null ||
+                    initialData.RightPrisonerRoster == null ||
+                    ReferenceEquals(initialData.RightPrisonerRoster, screenRoster) ||
+                    initialData.RightPrisonerRoster.GetTroopCount(character) != 1)
+                {
+                    BanditLog.Log(
+                        "[PartyExecution] Initial prisoner snapshot is not valid.");
+                    return;
+                }
+
+                var command = new PartyScreenLogic.PartyCommand();
+
+                command.FillForExecuteTroop(side, type, character);
+
+                if (!logic.ValidateCommand(command))
+                {
+                    BanditLog.Log(
+                        "[PartyExecution] Game rejected the execution command.");
+                    return;
+                }
+
+                // This command performs the execution itself.
+                // Do not call KillCharacterAction again for this hero.
+                if (!BanditPartyBloodFeudGuard.IsInstalled())
+                {
+                    BanditLog.Log(
+                        "[PartyExecution] Execution cancelled: " +
+                        "blood feud guard is not installed.");
+
+                    InformationManager.DisplayMessage(
+                        new InformationMessage(
+                            "Execution could not proceed safely. Check the mod log.",
+                            Color.FromUint(0xFFFF0000)));
+
+                    return;
+                }
+
+                Hero previousVictim = BanditPartyBloodFeudGuard.CurrentVictim;
+                BanditPartyBloodFeudGuard.CurrentVictim = hero;
+
+                try
+                {
+                    // The game's command performs the execution and should
+                    // update the party screen.
+                    logic.AddCommand(command);
+                }
+                finally
+                {
+                    BanditPartyBloodFeudGuard.CurrentVictim = previousVictim;
+                }
+            }
+            else
+            {
+                // The town execution keeps its existing behavior.
+                KillCharacterAction.ApplyByExecution(
+                    hero,
+                    Hero.MainHero,
+                    true);
+            }
 
             // Do not grant rewards if the execution did not kill the hero.
             if (!hero.IsDead)
