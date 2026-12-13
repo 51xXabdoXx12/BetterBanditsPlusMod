@@ -43,7 +43,12 @@ namespace BetterBandits
         {
             int min, max;
             if (!TryGetRange(party, out min, out max)) return;
-
+            if (!CanModifyPartyRoster(party))
+            {
+                // نحاول مجدداً في الفحص الساعي عندما تصبح الفرقة آمنة للتعديل.
+                _pending.Add(party);
+                return;
+            }
             object dummy;
             if (_done.TryGetValue(party, out dummy)) return;
 
@@ -58,7 +63,8 @@ namespace BetterBandits
         {
             int min, max;
             if (!TryGetRange(party, out min, out max)) return;
-
+            if (!CanModifyPartyRoster(party))
+                return;
             if (_pending.Contains(party))
             {
                 if (CountTroops(party.MemberRoster) <= 0) return;
@@ -100,7 +106,8 @@ namespace BetterBandits
             {
                 int min, max;
                 if (!TryGetRange(party, out min, out max)) return;
-
+                if (!CanModifyPartyRoster(party))
+                    return;
                 var roster = party.MemberRoster;
                 int troops = CountTroops(roster);
                 if (troops <= max) return;
@@ -167,7 +174,65 @@ namespace BetterBandits
                 roster.AddToCounts(entries[j], -r, false, -woundedRemoved);
             }
         }
+        private static bool CanModifyPartyRoster(MobileParty party)
+        {
+            try
+            {
+                if (party == null || !party.IsActive)
+                    return false;
 
+                if (party == MobileParty.MainParty)
+                    return false;
+
+                // لا نعدل القوات أثناء المعركة أو أثناء الانضمام إليها.
+                if (party.MapEvent != null || party.MapEventSide != null)
+                    return false;
+
+                // لا نعدل فرق المهام أو الجيوش.
+                if (party.IsCurrentlyUsedByAQuest || party.Army != null)
+                    return false;
+
+                // لا نعدل فرقة مطلوبة حالياً.
+                if (BanditBountyBehavior.IsWantedParty(party))
+                    return false;
+
+                // لا نعدل فرق عشيرة اللاعب.
+                Clan playerClan = Clan.PlayerClan;
+
+                if (playerClan != null)
+                {
+                    if (party.ActualClan == playerClan)
+                        return false;
+
+                    if (party.LeaderHero != null &&
+                        party.LeaderHero.Clan == playerClan)
+                    {
+                        return false;
+                    }
+
+                    if (party.Party != null &&
+                        party.Party.Owner != null &&
+                        party.Party.Owner.Clan == playerClan)
+                    {
+                        return false;
+                    }
+                }
+
+                // حماية أتباع Fourberie.
+                // إذا تعذر التأكد من التوافق، لا نعدل الفرقة.
+                if (!BanditPartyCapBehavior.CanRemoveWithFourberie(party))
+                    return false;
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                BanditLog.Log(
+                    "[PartySizeCap] Safety check failed: " + ex);
+
+                return false;
+            }
+        }
         // يضيف جنوداً بنفس تركيبة الطرف الحالية
         private static void AddTroops(MobileParty party, int toAdd)
         {

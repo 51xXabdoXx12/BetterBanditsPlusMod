@@ -563,7 +563,7 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     // قوة الحزب (جنود × متوسط التير) لحظة المعركة، لأن الحزب يخسر جنوده أثناءها
     private readonly Dictionary<string, float> _dangerSnapshot = new Dictionary<string, float>();
 
-    private const float RewardReferenceDanger = 1.0f;  // قوة تعطي مضاعف 1.0
+    private const float RewardReferenceDanger = 2.0f;  // قوة تعطي مضاعف 1.0
     private const float RewardMinFactor = 0.6f;
     private const float RewardMaxFactor = 3.0f;
 
@@ -657,13 +657,12 @@ public class BanditBountyBehavior : CampaignBehaviorBase
             string wantedTag =
                 BBText.S("bb_wanted_tag", "[WANTED]") + " ";
 
-            string baseName =
-                System.Text.RegularExpressions.Regex.Replace(
-                    original,
-                    @"^(\[[^\]\r\n]{1,30}\]\s*)+",
-                    "");
-
-            string wantedName = wantedTag + baseName;
+            // لا نحذف وسوم المودات الأخرى مثل [ELITE].
+            string wantedName = original.StartsWith(
+                wantedTag,
+                StringComparison.Ordinal)
+                    ? original
+                    : wantedTag + original;
 
             if (wantedName != original)
             {
@@ -844,6 +843,8 @@ public class BanditBountyBehavior : CampaignBehaviorBase
             MobileParty party = entry.party;
 
             if (party == null ||
+                !party.IsActive ||
+                party.CurrentSettlement != null ||
                 party.MapEvent != null ||
                 party.MapEventSide != null)
             {
@@ -852,6 +853,26 @@ public class BanditBountyBehavior : CampaignBehaviorBase
 
             if (_partyBounties.ContainsKey(party.StringId))
                 continue;
+
+            // لا يختر الأساسي فرقة محجوزة لعقد الإضافة.
+            try
+            {
+                var reservationCheck = IsPartyReservedByContract;
+
+                if (reservationCheck != null &&
+                    reservationCheck(party))
+                {
+                    continue;
+                }
+            }
+            catch (Exception ex)
+            {
+                // عند تعذر التحقق لا نخاطر باختيار هذه الفرقة.
+                BanditLog.Log(
+                    "[Bounty] Contract reservation check failed: " + ex);
+
+                continue;
+            }
 
             nBandit++;
 
@@ -909,8 +930,19 @@ public class BanditBountyBehavior : CampaignBehaviorBase
 
         if (best.Party != null)
         {
-            best.Party.SetCustomName(
-                new TextObject("{=!}" + tagPrefix + partyName));
+            // نحتفظ باسم الفرقة الحالي وما يحتويه من وسوم.
+            string currentPartyName = best.Name != null
+                ? best.Name.ToString()
+                : partyName;
+
+            if (!currentPartyName.StartsWith(
+                tagPrefix,
+                StringComparison.Ordinal))
+            {
+                best.Party.SetCustomName(
+                    new TextObject(
+                        "{=!}" + tagPrefix + currentPartyName));
+            }
         }
 
         // وضع وسم المطلوب على اسم القائد.
@@ -1568,7 +1600,10 @@ public class BanditBountyBehavior : CampaignBehaviorBase
     5);
         }
     }
-
+    // تضع الإضافة هنا فحص الفرق المحجوزة للعقود.
+    // يبقى null إذا كانت الإضافة غير محملة.
+    public static Func<MobileParty, bool>
+        IsPartyReservedByContract;
     private string FindClaimableDeadKey()
     {
         Settlement here = Settlement.CurrentSettlement;
@@ -1577,6 +1612,8 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         foreach (var key in _saleGold.Keys)
         {
             if (!key.StartsWith("dead_")) continue;
+            if (_uncertainBountyDeliveries.Contains(key))
+                continue;
             string tid;
             if (_saleTownByHero.TryGetValue(key, out tid) && tid == here.StringId) return key;
         }
@@ -1587,44 +1624,167 @@ public class BanditBountyBehavior : CampaignBehaviorBase
         new List<string>();
     private void ClaimDeadBounty(string key)
     {
-        if (key == null) return;
+        if (string.IsNullOrEmpty(key))
+            return;
+
+        if (_uncertainBountyDeliveries == null)
+            _uncertainBountyDeliveries = new List<string>();
+
+        // لا نكرر دفعاً قد يكون نُفذ جزئياً.
+        if (_uncertainBountyDeliveries.Contains(key))
+            return;
+
+        Settlement here = Settlement.CurrentSettlement;
+
+        if (here == null ||
+            !here.IsTown ||
+            Hero.MainHero == null ||
+            MobileParty.MainParty == null ||
+            MobileParty.MainParty.ItemRoster == null ||
+            Game.Current == null ||
+            Game.Current.ObjectManager == null)
+        {
+            return;
+        }
+
+        if (!_saleGold.TryGetValue(key, out int gold) ||
+            gold < 0)
+        {
+            return;
+        }
+
+        if (!_saleTownByHero.TryGetValue(
+                key,
+                out string townId) ||
+            townId != here.StringId)
+        {
+            return;
+        }
+
+        int reliefTroops;
+        _saleRelief.TryGetValue(key, out reliefTroops);
+
+        var items = new List<ItemObject>();
+
         try
         {
-            int gold;
-            if (!_saleGold.TryGetValue(key, out gold)) return;
-
-            var items = new List<ItemObject>();
-            string csv;
-            if (_saleItems.TryGetValue(key, out csv) && !string.IsNullOrEmpty(csv))
-                foreach (string itemId in csv.Split(','))
+            if (_saleItems.TryGetValue(key, out string csv) &&
+                !string.IsNullOrEmpty(csv))
+            {
+                foreach (string rawId in csv.Split(','))
                 {
-                    ItemObject it = Game.Current.ObjectManager.GetObject<ItemObject>(itemId);
-                    if (it != null) items.Add(it);
+                    string itemId = rawId.Trim();
+
+                    if (string.IsNullOrEmpty(itemId))
+                        continue;
+
+                    ItemObject item =
+                        Game.Current.ObjectManager
+                            .GetObject<ItemObject>(itemId);
+
+                    if (item == null)
+                    {
+                        // لا نحذف المطالبة إذا تعذر العثور على القطعة.
+                        throw new InvalidOperationException(
+                            "Bounty reward item not found: " + itemId);
+                    }
+
+                    if (BanditPlunder.IsLootableItem(item))
+                        items.Add(item);
                 }
+            }
+        }
+        catch (Exception ex)
+        {
+            BanditLog.Log(
+                "[Bounty] Dead reward preparation failed: " + ex);
 
-            int reliefTroops;
-            _saleRelief.TryGetValue(key, out reliefTroops);
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    BBText.S(
+                        "bb_dead_bounty_prepare_failed",
+                        "The bounty reward could not be prepared. The claim was kept."),
+                    Color.FromUint(0xFF8800FF)));
 
+            return;
+        }
+
+        // بعد هذه النقطة قد يكون جزء من المكافأة قد دُفع.
+        _uncertainBountyDeliveries.Add(key);
+
+        try
+        {
+            if (gold > 0)
+            {
+                GiveGoldAction.ApplyBetweenCharacters(
+                    null,
+                    Hero.MainHero,
+                    gold,
+                    false);
+            }
+
+            foreach (ItemObject item in items)
+            {
+                MobileParty.MainParty.ItemRoster.AddToCounts(
+                    item,
+                    1);
+            }
+
+            // لا تُحذف المطالبة إلا بعد اكتمال استدعاءات الدفع.
             _saleGold.Remove(key);
             _saleItems.Remove(key);
             _saleRelief.Remove(key);
             _saleTownByHero.Remove(key);
 
-            Settlement here = Settlement.CurrentSettlement;
+            _uncertainBountyDeliveries.Remove(key);
+        }
+        catch (Exception ex)
+        {
+            // قد يكون الذهب أو بعض القطع قد دُفع بالفعل.
+            // لذلك لا نعيد العملية تلقائياً.
+            BanditLog.Log(
+                "[Bounty] Dead bounty payment uncertain for " +
+                key + ": " + ex);
+
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    BBText.S(
+                        "bb_dead_bounty_payment_uncertain",
+                        "The bounty payment could not be confirmed. Do not retry; check the mod log."),
+                    Color.FromUint(0xFF8800FF)));
+
+            return;
+        }
+
+        // إذا فشل التنظيف، لا نعتبر الدفع نفسه فاشلاً.
+        try
+        {
             ReleaseSettlementIfUnused(here);
 
-            BanditPlunder.QueueBountyReward(gold, null);
-            if (items.Count > 0) BanditPlunder.QueueBountyReward(0, items);
-            BanditPlunder.AwardPendingBounty(here != null ? here.Name.ToString() : null, true);
-
             string reliefLine = ApplyRelief(here, reliefTroops);
-            if (reliefLine != null)
-                InformationManager.DisplayMessage(new InformationMessage(
-                    reliefLine, Color.FromUint(0xFF66CC66)));
-        }
-        catch (System.Exception e) { BanditLog.Log("[Bounty] claim failed: " + e); }
-    }
 
+            if (reliefLine != null)
+            {
+                InformationManager.DisplayMessage(
+                    new InformationMessage(
+                        reliefLine,
+                        Color.FromUint(0xFF66CC66)));
+            }
+        }
+        catch (Exception ex)
+        {
+            BanditLog.Log(
+                "[Bounty] Dead bounty post-payment cleanup failed: " +
+                ex);
+        }
+
+        InformationManager.DisplayMessage(
+            new InformationMessage(
+                BBText.S(
+                    "bb_dead_bounty_paid",
+                    "The bounty for the slain bandit leader has been paid."),
+                Color.FromUint(0xFF66CC66)));
+    }
     private void SellWantedPrisoner(Hero hero)
     {
         if (hero == null ||

@@ -61,6 +61,31 @@ internal static class WantedPrisonerBulkRansomPricePatch
 {
     private static bool Prefix(ref int __result)
     {
+        // إذا لم يكن لدى اللاعب أسير محمي، نترك اللعبة والمودات
+        // الأخرى تحسب السعر بالطريقة الأصلية.
+        bool hasProtectedPrisoner = false;
+
+        var prisonRoster = MobileParty.MainParty != null
+            ? MobileParty.MainParty.PrisonRoster
+            : null;
+
+        if (prisonRoster != null)
+        {
+            foreach (TroopRosterElement entry in
+                     prisonRoster.GetTroopRoster())
+            {
+                if (WantedPrisonerProtection.IsProtected(entry.Character))
+                {
+                    hasProtectedPrisoner = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hasProtectedPrisoner)
+            return true;
+
+        
         TroopRoster sellable =
             MobilePartyHelper.GetPlayerPrisonersPlayerCanSell();
 
