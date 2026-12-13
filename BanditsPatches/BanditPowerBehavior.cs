@@ -8,7 +8,7 @@ using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
-
+using TaleWorlds.CampaignSystem.Party.PartyComponents;
 namespace BetterBandits
 {
     // "Bandit Power" — bandit/looter parties grow stronger over the campaign
@@ -164,11 +164,41 @@ namespace BetterBandits
             if (!BanditPartyCap.TryGetRange(party, out capMin, out capMax))
                 EnforcePartyCap(party);   // الحل القديم فقط عندما يكون نظام Cap مطفأ
 
-            if (MBRandom.RandomFloat < 0.5f)
-                GrowParty(party, MBRandom.RandomInt(1, 3 + (int)(factor * 4f)), "passive");
+            int dangerLevel = RegionalDangerLevel(party);
 
-            if (MBRandom.RandomFloat < factor * 0.6f)
-                UpgradeTroops(party, MBRandom.RandomInt(1, 3));
+            // Original chance: 50%.
+            // Add 5 percentage points per regional danger level.
+            float growthChance = Math.Min(
+                0.90f,
+                0.50f + dangerLevel * 0.05f);
+
+            if (MBRandom.RandomFloat < growthChance)
+            {
+                int originalGrowth =
+                    MBRandom.RandomInt(1, 3 + (int)(factor * 4f));
+
+                // Extra recruits in more dangerous regions.
+                // GrowParty still respects the current party-size cap.
+                int regionalBonus = dangerLevel;
+
+                GrowParty(
+                    party,
+                    originalGrowth + regionalBonus,
+                    "passive");
+            }
+
+            // Original chance: factor * 60%.
+            // Add 4 percentage points per regional danger level.
+            float upgradeChance = Math.Min(
+                0.90f,
+                factor * 0.60f + dangerLevel * 0.04f);
+
+            if (MBRandom.RandomFloat < upgradeChance)
+            {
+                UpgradeTroops(
+                    party,
+                    MBRandom.RandomInt(1, 3));
+            }
         }
 
         // Trims a bandit party back down to the cap if it's over, removing
@@ -180,7 +210,8 @@ namespace BetterBandits
             if (roster == null) return;
 
             int cap = CurrentPartySizeCap();
-            int excess = roster.TotalManCount - cap;
+            int troopCount = roster.TotalManCount - roster.TotalHeroes;
+            int excess = troopCount - cap;
             if (excess <= 0) return;
             int startTotal = roster.TotalManCount;
 
@@ -247,8 +278,118 @@ namespace BetterBandits
         }
 
         private static bool IsBandit(MobileParty p)
-            => p != null && p.MapFaction != null && p.MapFaction.IsBanditFaction;
+        {
+            try
+            {
+                if (p == null || !p.IsActive)
+                    return false;
 
+                if (p == MobileParty.MainParty)
+                    return false;
+
+                if (p.IsCurrentlyUsedByAQuest)
+                    return false;
+
+                Clan playerClan = Clan.PlayerClan;
+
+                if (playerClan != null)
+                {
+                    if (p.ActualClan == playerClan)
+                        return false;
+
+                    if (p.LeaderHero != null &&
+                        p.LeaderHero.Clan == playerClan)
+                    {
+                        return false;
+                    }
+
+                    if (p.Party != null &&
+                        p.Party.Owner != null &&
+                        p.Party.Owner.Clan == playerClan)
+                    {
+                        return false;
+                    }
+                }
+
+                if (p.MapFaction == null ||
+                    !p.MapFaction.IsBanditFaction)
+                {
+                    return false;
+                }
+
+                // Accept only the vanilla bandit component or BBP's own
+                // leader component. Unknown mod components are left alone.
+                if (p.PartyComponent == null)
+                    return false;
+
+                Type componentType = p.PartyComponent.GetType();
+
+                if (componentType != typeof(BanditPartyComponent) &&
+                    componentType != typeof(HeroBanditPartyComponent))
+                {
+                    return false;
+                }
+
+                // Reuse BBP's existing Fourberie follower protection.
+                if (!BanditPartyCapBehavior.CanRemoveWithFourberie(p))
+                    return false;
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                BanditLog.Log(
+                    "[Power] bandit eligibility check failed: " + ex);
+
+                // If ownership or compatibility is unclear, do not modify it.
+                return false;
+            }
+        }
+        private static int RegionalDangerLevel(MobileParty party)
+        {
+            try
+            {
+                var settings = BetterBanditsSettings.Instance;
+
+                if (settings == null ||
+                    !settings.ModEnabled ||
+                    !settings.EnableBanditPower ||
+                    !settings.EnableRegionalSecurity)
+                {
+                    return 0;
+                }
+
+                if (party == null || Campaign.Current == null)
+                    return 0;
+
+                RegionalBanditSecurityBehavior regional =
+                    Campaign.Current.GetCampaignBehavior<
+                        RegionalBanditSecurityBehavior>();
+
+                if (regional == null)
+                    return 0;
+
+                int villagerLosses =
+                    regional.GetVillagerLossesForParty(party);
+
+                if (villagerLosses <= 0)
+                    return 0;
+
+                // One level per 25 destroyed villager parties.
+                int level = villagerLosses / 25;
+
+                // Experimental balance ceiling.
+                return Math.Min(level, 10);
+            }
+            catch (Exception ex)
+            {
+                BanditLog.Log(
+                    "[Power] regional danger lookup failed: " + ex);
+
+                // If regional data is unavailable, keep the original power behavior.
+                return 0;
+            }
+        }
         // Adds `count` troops to a bandit party, clamped to its current cap.
         private static void GrowParty(MobileParty party, int count, string reason)
         {

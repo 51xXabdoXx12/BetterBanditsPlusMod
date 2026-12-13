@@ -76,7 +76,7 @@ namespace BetterBandits
             return p.StringId != null && p.StringId.ToLower().StartsWith("looter");
         }
 
-        private static bool CanRemoveWithFourberie(MobileParty party)
+        internal static bool CanRemoveWithFourberie(MobileParty party)
         {
             if (party == null)
                 return false;

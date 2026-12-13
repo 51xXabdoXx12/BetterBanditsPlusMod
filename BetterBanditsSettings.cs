@@ -187,7 +187,15 @@ namespace BetterBandits
             HintText = "{=bb_opt_powerramp_h}In-game years for the bandit power factor to ramp from 0 to full strength.")]
         [SettingPropertyGroup("{=bb_grp_limits}Bandit Party Limits", GroupOrder = 3)]
         public int BanditPowerRampYears { get; set; } = 6;
-
+        [SettingPropertyBool(
+        "{=bb_regional_security}Enable Regional Bandit Security",
+        Order = 9,
+        RequireRestart = false,
+        HintText = "{=bb_regional_security_h}Track bandit and villager losses separately around each town.")]
+                [SettingPropertyGroup(
+        "{=bb_grp_limits}Bandit Party Limits",
+        GroupOrder = 3)]
+        public bool EnableRegionalSecurity { get; set; } = true;
 
 
 

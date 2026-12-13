@@ -57,7 +57,7 @@ namespace BetterBandits
 
             if (gameStarter is CampaignGameStarter campaignStarter)
             {
-                ArmyDiagnostics.Dump();
+                PerfectExecutionerCompat.Install(HarmonyInstance);
                 campaignStarter.AddBehavior(new BanditMergeBehavior());
                 campaignStarter.AddBehavior(new BanditLeaderBehavior());
                 campaignStarter.AddBehavior(new BanditEquipmentBehavior());
@@ -70,7 +70,8 @@ namespace BetterBandits
                 campaignStarter.AddBehavior(new BanditExecutionGroundBehavior());
                 campaignStarter.AddBehavior(new BanditPrisonerDialogueBehavior());
                 campaignStarter.AddBehavior(new BanditFollowerTrialBehavior());
-
+                campaignStarter.AddBehavior(new BanditLeaderRecycleBehavior());
+                campaignStarter.AddBehavior(new RegionalBanditSecurityBehavior());
                 if (XmlLoader.IsModuleEnabled("NavalDLC"))
                 {
                     campaignStarter.AddBehavior(new NavalBanditShipsBehavior());
@@ -80,6 +81,9 @@ namespace BetterBandits
         protected override void OnApplicationTick(float dt)
         {
             base.OnApplicationTick(dt);
+            Campaign.Current?
+    .GetCampaignBehavior<BanditLeaderRecycleBehavior>()?
+    .Tick();
             Campaign.Current?
                 .GetCampaignBehavior<BanditPrisonerDialogueBehavior>()?
                 .TickPendingRecruitmentsOnFrame(); if (WantedPopupScreen.Tick(dt)) return;

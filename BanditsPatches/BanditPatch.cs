@@ -599,72 +599,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 
     private void OnMapEventEnded(MapEvent mapEvent)
     {
-        if (mapEvent == null) return;
-
-        // 1) جديد: قائد مهزوم ومصاب قد يصير wanderer
-
-
-        // 2) تنظيف قديم: القادة الأسرى عند أطراف غير اللاعب يُحذفون (بلا قرعة تحويل)
-        var allParties = mapEvent.AttackerSide.Parties
-            .Concat(mapEvent.DefenderSide.Parties)
-            .ToList();
-
-        foreach (MapEventParty ep in allParties)
-        {
-            if (ep?.Party == null) continue;
-            // لا نلمس الأسرى اللي أخذهم اللاعب
-            if (ep.Party == MobileParty.MainParty?.Party) continue;
-            var prisonersToKill = new List<Hero>();
-            foreach (TroopRosterElement element in ep.Party.PrisonRoster.GetTroopRoster())
-            {
-                if (element.Character == null || !element.Character.IsHero) continue;
-                Hero prisonerHero = element.Character.HeroObject;
-                if (prisonerHero == null || !_banditLeaders.Contains(prisonerHero)) continue;
-                if (BanditBountyBehavior.IsWantedLeader(prisonerHero)) continue;
-
-                prisonersToKill.Add(prisonerHero);
-            }
-
-            foreach (Hero hero in prisonersToKill)
-            {
-                try
-                {
-                    // Recheck the actual captor before removing the hero.
-                    if (hero == null ||
-                        !hero.IsAlive ||
-                        !hero.IsPrisoner ||
-                        hero.PartyBelongedToAsPrisoner != ep.Party ||
-                        ep.Party == PartyBase.MainParty ||
-                        BanditBountyBehavior.IsWantedLeader(hero))
-                    {
-                        continue;
-                    }
-
-                    KillCharacterAction.ApplyByRemove(hero, false);
-
-                    if (hero.IsDead)
-                    {
-                        _banditLeaders.Remove(hero);
-
-                        BanditLog.Log(
-                            "[Leader] non-player prisoner removed: " +
-                            hero.StringId);
-                    }
-                    else
-                    {
-                        BanditLog.Log(
-                            "[Leader] removal not confirmed: " +
-                            hero.StringId);
-                    }
-                }
-                catch (Exception e)
-                {
-                    BanditLog.Log(
-                        "[Leader] non-player prisoner removal failed: " + e);
-                }
-            }
-        }
-
+        // Prisoners are handled by the new recycling system.
     }
 
     private void TryWanderersFromDefeatedLeaders(MapEvent mapEvent)
@@ -838,42 +773,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
                     _banditLeaders.Add(hero);
             }
 
-            // Kill any bandit leaders that are already prisoners of non-player parties
-            foreach (Hero hero in _banditLeaders.ToList())
-            {
-                if (hero == null || !hero.IsAlive) continue;
-                if (!hero.IsPrisoner) continue;
-                if (BanditBountyBehavior.IsWantedLeader(hero)) continue;
-
-                PartyBase captorParty = hero.PartyBelongedToAsPrisoner;
-                if (captorParty == MobileParty.MainParty?.Party) continue;
-                try
-                {
-                    // Never remove a prisoner held by the player.
-                    if (hero.IsPrisoner &&
-                        hero.PartyBelongedToAsPrisoner != null &&
-                        hero.PartyBelongedToAsPrisoner != PartyBase.MainParty &&
-                        !BanditBountyBehavior.IsWantedLeader(hero))
-                    {
-                        KillCharacterAction.ApplyByRemove(hero, false);
-
-                        if (hero.IsDead)
-                        {
-                            _banditLeaders.Remove(hero);
-
-                            BanditLog.Log(
-                                "[Leader] loaded non-player prisoner removed: " +
-                                hero.StringId);
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    BanditLog.Log(
-                        "[Leader] loaded prisoner removal failed: " + e);
-                }
-
-            }
+            
             CleanupBanditLeaders();
             RemoveStrayBanditHeroes();
             RepairOrphanedPrisoners();
@@ -957,6 +857,10 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         {
             foreach (Hero h in Hero.AllAliveHeroes.ToList())
             {
+                // Do not change the captivity of a tracked bandit leader here.
+                if (h != null && _banditLeaders.Contains(h))
+                    continue;
+
                 if (!IsOrphanedPrisoner(h)) continue;
                 try
                 {
@@ -970,71 +874,18 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     }
     private void CleanupBanditLeaders()
     {
-        var toRemove = new List<Hero>();
-        foreach (Hero leader in _banditLeaders.ToList())
-        {
-            if (leader == null || !leader.IsAlive) { toRemove.Add(leader); continue; }
-            if (_pendingDefeatedLeaders != null &&
-    _pendingDefeatedLeaders.Contains(leader))
-                continue;
-            if (BanditBountyBehavior.IsWantedLeader(leader)) continue;
-            bool shouldRemove = false;
+        if (_banditLeaders == null)
+            return;
 
-            // Orphaned: no party and not a prisoner (this is what ends up inside towns)
-            if (leader.PartyBelongedTo == null && !leader.IsPrisoner) shouldRemove = true;
-
-            // Stuck in a settlement WITHOUT a party (a party resting in a hideout is fine)
-            if (leader.PartyBelongedTo == null && leader.CurrentSettlement != null && !leader.IsPrisoner) shouldRemove = true;
-
-            // Prisoner anywhere (your original rule)
-            if (leader.IsPrisoner && leader.PartyBelongedToAsPrisoner != MobileParty.MainParty?.Party)
-                shouldRemove = true;
-            // Party is no longer a bandit party
-            if (leader.PartyBelongedTo != null && !leader.PartyBelongedTo.IsBandit) shouldRemove = true;
-
-            if (shouldRemove)
-            {
-                try { KillCharacterAction.ApplyByRemove(leader, false); }
-                catch { }
-                toRemove.Add(leader);
-            }
-        }
-        foreach (Hero h in toRemove) _banditLeaders.Remove(h);
+        // Do not kill living heroes through the old cleanup.
+        // In particular, a player-released leader must remain untouched.
+        _banditLeaders.RemoveWhere(
+            hero => hero == null || !hero.IsAlive);
     }
-
     private void RemoveStrayBanditHeroes()
     {
-        foreach (Hero h in _banditLeaders.ToList())
-        {
-            if (h == null || !h.IsAlive)
-            {
-                _banditLeaders.Remove(h);
-                continue;
-            }
-
-            // لا تحذف القائد المنتظر نتيجة فرصة التحول.
-            if (_pendingDefeatedLeaders != null &&
-                _pendingDefeatedLeaders.Contains(h))
-            {
-                continue;
-            }
-
-            if (h.PartyBelongedTo != null)
-                continue; // لا يزال في حزب.
-
-            if (h.IsPrisoner)
-                continue; // أسير؛ لا تحذفه.
-
-            try
-            {
-                _banditLeaders.Remove(h);
-                KillCharacterAction.ApplyByRemove(h, false);
-            }
-            catch (System.Exception e)
-            {
-                BanditLog.Log("[Leader] stray remove failed: " + e.Message);
-            }
-        }
+        // Disabled: a leader without a party may have been released
+        // by the player or may be waiting for safe processing.
     }
 
     public override void SyncData(IDataStore dataStore)
@@ -1496,8 +1347,13 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         if (party == null || party.LeaderHero != null) return;
         if (party.MemberRoster.Count == 0) return;
         if (party.MapEvent != null) return;
-
-        if (!ignoreCap && CountActiveLeaders() >= GetMaxLeaders(d))
+        // Give eligible prisoners priority over newly created leaders.
+        if (BetterBandits.BanditLeaderRecycleBehavior.Current != null &&
+            BetterBandits.BanditLeaderRecycleBehavior.Current.HasDuePrisoners())
+        {
+            return;
+        }
+        if (CountActiveLeaders() >= GetMaxLeaders(d))
         {
             BanditLog.Log("[Leader] cap reached (" + GetMaxLeaders(d) + "), party stays leaderless: " + party.StringId);
             return;
@@ -1584,7 +1440,12 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
             }
 
             party.ChangePartyLeader(leader);
-
+            if (party.LeaderHero == leader &&
+    BetterBandits.BanditLeaderRecycleBehavior.Current != null)
+            {
+                BetterBandits.BanditLeaderRecycleBehavior.Current
+                    .RegisterLeader(leader);
+            }
             BanditLog.Log(
                 "[LeaderCheck] party=" + party.StringId +
                 ", expected=" + leader.StringId +
