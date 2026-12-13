@@ -11,6 +11,7 @@ using TaleWorlds.CampaignSystem.SceneInformationPopupTypes;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.Core.ImageIdentifiers;
 public class BanditExecutionGroundBehavior : CampaignBehaviorBase
 {
     // Influence remains based on the leader's level.
@@ -31,6 +32,43 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
     private bool _executionMenuRefreshPending;
     private string _lastExecutionReportState;
     private string _lastExecutionUiState;
+    private static ImageIdentifier BuildExecutionPortrait(Hero hero)
+    {
+        try
+        {
+            if (hero?.CharacterObject == null)
+                return null;
+
+            Equipment source = hero.CharacterObject.Equipment;
+
+            if (source == null)
+            {
+                return new CharacterImageIdentifier(
+                    CharacterCode.CreateFrom(hero.CharacterObject));
+            }
+
+            // نسخة للصورة فقط؛ لا نغيّر معدات الشخصية الفعلية.
+            Equipment portraitEquipment = new Equipment(source);
+
+            // إزالة الخوذة من الصورة حتى يظهر الوجه.
+            portraitEquipment[EquipmentIndex.Head] =
+                EquipmentElement.Invalid;
+
+            CharacterCode code = CharacterCode.CreateFrom(
+                hero.CharacterObject,
+                portraitEquipment);
+
+            return new CharacterImageIdentifier(code);
+        }
+        catch (Exception ex)
+        {
+            BanditLog.Log(
+                "[Execution] Portrait creation failed: " + ex);
+
+            // إن تعذر إنشاء الصورة، تبقى قائمة الاختيار متاحة.
+            return null;
+        }
+    }
     public override void RegisterEvents()
     {
         CampaignEvents.OnSessionLaunchedEvent
@@ -221,7 +259,7 @@ public class BanditExecutionGroundBehavior : CampaignBehaviorBase
             return new InquiryElement(
                 hero,
                 name,
-                null,
+                BuildExecutionPortrait(hero),
                 true,
                 BBText.S(
                 "bb_exec_picker_hint",

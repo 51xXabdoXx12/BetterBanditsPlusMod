@@ -93,6 +93,17 @@ public static class BanditPartyExecutionPatch
 
         if (hero == null)
             return true;
+        if (BanditBountyBehavior.IsWantedLeader(hero))
+        {
+            InformationManager.DisplayMessage(
+                new InformationMessage(
+                    BBText.S(
+                        "bb_wanted_cannot_execute",
+                        "This wanted leader must be handed over to the designated town."),
+                    Color.FromUint(0xFFFF8800)));
+
+            return false;
+        }
 
         BanditLeaderBehavior leaderBehavior =
             BanditLeaderBehavior.Current;
