@@ -530,6 +530,96 @@ namespace BetterBandits
                 null,
                 null,
                 2100);
+
+            // حوار آمن إذا لم يكن تجنيد قائد BBP متاحاً.
+            // أولوية حوار التجنيد العادي هي 2100؛ هذا الحوار أقل منها.
+            starter.AddDialogLine(
+                "bb_hall_safe_start",
+                "start",
+                "close_window",
+                "{=bb_hall_safe_unavailable}We cannot discuss that right now. Farewell.",
+                HallSafeFallbackCondition,
+                null,
+                2000);
+
+            starter.AddDialogLine(
+                "bb_hall_safe_pretalk",
+                "lord_pretalk",
+                "close_window",
+                "{=bb_hall_safe_unavailable}We cannot discuss that right now. Farewell.",
+                HallSafeFallbackCondition,
+                null,
+                2000);
+        }
+        private bool HallSafeFallbackCondition()
+        {
+            try
+            {
+                Hero hero = Hero.OneToOneConversationHero;
+                Settlement settlement = Settlement.CurrentSettlement;
+                BanditLeaderBehavior leaders = BanditLeaderBehavior.Current;
+
+                if (hero == null ||
+                    settlement == null ||
+                    Clan.PlayerClan == null ||
+                    leaders == null ||
+                    string.IsNullOrEmpty(hero.StringId))
+                {
+                    return false;
+                }
+
+                // الحماية محصورة في المدن المملوكة لعشيرة اللاعب.
+                if (!settlement.IsTown ||
+                    settlement.OwnerClan != Clan.PlayerClan ||
+                    hero.CurrentSettlement != settlement)
+                {
+                    return false;
+                }
+
+                // لا نعترض حوار الأسرى أو المرافقين أو قادة الفرق.
+                if (!hero.IsAlive ||
+                    hero.IsPrisoner ||
+                    hero.PartyBelongedToAsPrisoner != null ||
+                    hero.PartyBelongedTo != null ||
+                    hero.CompanionOf != null ||
+                    hero == Hero.MainHero)
+                {
+                    return false;
+                }
+
+                // لا نعترض الشخصيات التي لها أدوار خاصة.
+                if (hero.Clan == null ||
+                    hero.Clan == Clan.PlayerClan ||
+                    !hero.Clan.IsBanditFaction ||
+                    hero.IsClanLeader ||
+                    hero.IsFactionLeader ||
+                    hero.GovernorOf != null ||
+                    hero.Issue != null ||
+                    hero.Occupation != Occupation.Lord)
+                {
+                    return false;
+                }
+
+                // لا نحكم على الشخصية من شكلها أو اسمها فقط.
+                if (!IsKnownLeader(hero) &&
+                    !leaders.IsTrackedLeader(hero))
+                {
+                    return false;
+                }
+
+                // إذا كان حوار التجنيد متاحاً، نتركه يعمل كالمعتاد.
+                if (HallRecruitConversationCondition())
+                    return false;
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                BanditLog.Log(
+                    "[HallRecruit] Safe fallback condition failed: " + ex);
+
+                return false;
+            }
         }
         // سعر مؤقت للاختبار، وليس قيمة نهائية للميزة.
 
