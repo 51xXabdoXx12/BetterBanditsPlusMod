@@ -101,6 +101,33 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     private HashSet<string> _wandererNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public static BanditLeaderBehavior Current;
+    // نقاط ربط اختيارية لإضافة العقود.
+    // تبقى null إذا لم تكن الإضافة محملة.
+    public static Func<Hero, Hero, bool>
+        PrepareContractsRecruitment;
+
+    public static Action<Hero, Hero, bool>
+        FinishContractsRecruitment;
+
+    private static void NotifyContractsRecruitmentFinished(
+        Hero original,
+        Hero companion,
+        bool succeeded)
+    {
+        try
+        {
+            var callback = FinishContractsRecruitment;
+
+            if (callback != null)
+                callback(original, companion, succeeded);
+        }
+        catch (Exception ex)
+        {
+            // لا نعيد تجنيد القائد تلقائياً إذا فشل الإشعار.
+            BanditLog.Log(
+                "[Recruit] Contracts callback failed: " + ex);
+        }
+    }
     public override void RegisterEvents()
     {
         Current = this;
@@ -118,7 +145,7 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
     {
         Hero companion = null;
         bool bountyMoved = false;
-
+        bool contractRecruitmentPrepared = false;
         BanditBountyBehavior bounty = BanditBountyBehavior.Current;
 
         try
@@ -251,6 +278,28 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
 
                 bountyMoved = true;
             }
+            // نجهز عقد الإضافة قبل إزالة الأسير الأصلي، حتى لا
+            // تفسر الإضافة ذلك على أنه هروب أو فقدان للأسير.
+            var prepareContract = PrepareContractsRecruitment;
+
+            if (prepareContract != null)
+            {
+                if (FinishContractsRecruitment == null)
+                {
+                    throw new InvalidOperationException(
+                        "Contracts recruitment completion callback is unavailable.");
+                }
+
+                contractRecruitmentPrepared =
+                    prepareContract(original, companion);
+
+                // حماية من وجود مطالبتين على القائد نفسه.
+                if (wanted && contractRecruitmentPrepared)
+                {
+                    throw new InvalidOperationException(
+                        "The leader has both a base bounty and a contract.");
+                }
+            }
 
             // KillCharacterAction handles the captive's removal.
             // The bounty claim has already been moved before this call.
@@ -261,7 +310,15 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
                 throw new InvalidOperationException(
                     "Original leader removal was not confirmed.");
             }
+            if (contractRecruitmentPrepared)
+            {
+                NotifyContractsRecruitmentFinished(
+                    original,
+                    companion,
+                    true);
 
+                contractRecruitmentPrepared = false;
+            }
             _banditLeaders.Remove(original);
             _pendingDefeatedLeaders.Remove(original);
 
@@ -290,7 +347,22 @@ public class BanditLeaderBehavior : CampaignBehaviorBase
         catch (Exception e)
         {
             BanditLog.Log("[Recruit] Failed: " + e);
+            if (contractRecruitmentPrepared)
+            {
+                bool recruitmentSucceeded =
+                    original != null &&
+                    original.IsDead &&
+                    companion != null &&
+                    companion.CompanionOf == Clan.PlayerClan &&
+                    companion.PartyBelongedTo == MobileParty.MainParty;
 
+                NotifyContractsRecruitmentFinished(
+                    original,
+                    companion,
+                    recruitmentSucceeded);
+
+                contractRecruitmentPrepared = false;
+            }
             // If removal already succeeded, do not roll back into a dead prisoner.
             if (original != null && original.IsDead)
             {
