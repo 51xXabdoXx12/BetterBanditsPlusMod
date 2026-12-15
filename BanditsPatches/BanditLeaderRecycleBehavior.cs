@@ -45,13 +45,18 @@ namespace BetterBandits
             new List<string>();
 
         private const int MaxHallResidents = 5;
+        // أقل مدة بين وصول قائدين إلى مجالس اللاعب، بأيام اللعبة.
+        private const double HallArrivalIntervalDays = 10.0;
 
+        // محفوظان في السيف حتى لا يُعاد ضبط المؤقت بعد التحميل.
+        private bool _hasHallArrivalTime;
+        private double _lastHallArrivalHours;
         // Prevent our own release from being treated as an NPC-party escape.
         private string _systemReleaseHeroId;
 
         // Process only one operation per interval.
         private DateTime _nextWorkUtc = DateTime.MinValue;
-        private static bool IsProtectedByContract(Hero hero)
+        internal static bool IsProtectedByContract(Hero hero)
         {
             if (hero == null ||
                 string.IsNullOrEmpty(hero.StringId) ||
@@ -140,6 +145,13 @@ namespace BetterBandits
             dataStore.SyncData(
                 "BBP_Hall_TransferUncertain",
                 ref _hallTransferUncertain);
+            dataStore.SyncData(
+            "BBP_Hall_HasArrivalTime",
+            ref _hasHallArrivalTime);
+
+            dataStore.SyncData(
+                "BBP_Hall_LastArrivalHours",
+                ref _lastHallArrivalHours);
             if (_knownLeaderIds == null)
                 _knownLeaderIds = new List<string>();
             if (_hallResidents == null)
@@ -155,6 +167,17 @@ namespace BetterBandits
 
             if (_pendingEscapes == null)
                 _pendingEscapes = new List<string>();
+        }
+        private bool IsHallArrivalDue()
+        {
+            // السيفات القديمة وأول وصول في الحملة.
+            if (!_hasHallArrivalTime)
+                return true;
+
+            double elapsedHours = NowHours - _lastHallArrivalHours;
+            double requiredHours = HallArrivalIntervalDays * HoursPerDay;
+
+            return elapsedHours >= requiredHours;
         }
         private bool IsProtectedFromAutomaticLeaderChanges(Hero hero)
         {
@@ -261,8 +284,11 @@ namespace BetterBandits
 
         private bool TryMovePrisonerToHall(Hero hero)
         {
-            if (!CanMovePrisonerToHall(hero))
-                return false;
+            if (!CanMovePrisonerToHall(hero) ||
+                !IsHallArrivalDue())
+                        {
+                            return false;
+                        }
 
             Settlement dungeon =
                 hero.PartyBelongedToAsPrisoner.Settlement;
@@ -339,6 +365,10 @@ namespace BetterBandits
                         "Hall settlement transfer was not confirmed.");
                 }
 
+                // تأكد النقل؛ يبدأ الآن انتظار عشرة أيام للقائد التالي.
+                _lastHallArrivalHours = NowHours;
+                _hasHallArrivalTime = true;
+
                 stage = "register resident";
 
                 _hallResidents[id] = destination.StringId;
@@ -360,6 +390,15 @@ namespace BetterBandits
             catch (Exception ex)
             {
                 _systemReleaseHeroId = null;
+
+                // إذا بدأ النقل فقد تكون اللعبة نقلت القائد قبل الاستثناء.
+                // نحجز الفترة احتياطياً حتى لا يصل قائد آخر مباشرة.
+                if (stage == "teleport" ||
+                    stage == "register resident")
+                {
+                    _lastHallArrivalHours = NowHours;
+                    _hasHallArrivalTime = true;
+                }
 
                 // تبقى الحالة غير مؤكدة ومحفوظة؛ لا نكرر النقل أو الحذف.
                 BanditLog.Log(
